@@ -1,0 +1,60 @@
+{
+  "redirects": [
+    {
+      "source": "/login",
+      "destination": "https://console.ternzer.com/login",
+      "permanent": false
+    },
+    {
+      "source": "/register",
+      "destination": "https://console.ternzer.com/register",
+      "permanent": false
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "https://console.ternzer.com/forgot-password",
+      "permanent": false
+    },
+    {
+      "source": "/reset-password",
+      "destination": "https://console.ternzer.com/reset-password",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "https://console.ternzer.com/app",
+      "permanent": false
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "https://console.ternzer.com/app/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/project/:path*",
+      "destination": "https://console.ternzer.com/project/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/billing",
+      "destination": "https://console.ternzer.com/billing",
+      "permanent": false
+    },
+    {
+      "source": "/domains",
+      "destination": "https://console.ternzer.com/domains",
+      "permanent": false
+    },
+    {
+      "source": "/team/:path*",
+      "destination": "https://console.ternzer.com/team/:path*",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

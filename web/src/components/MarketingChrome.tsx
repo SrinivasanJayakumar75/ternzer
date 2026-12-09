@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../App';
+import { ConsoleLink } from './ConsoleLink';
 import { LogoMark } from './LogoMark';
 
 function MenuIcon({ open }: { open: boolean }) {
@@ -49,12 +50,12 @@ export function MarketingNav() {
         </nav>
 
         <div className="mk-nav-actions">
-          <Link className="mk-nav-signin" to={me ? '/app' : '/login'}>
+          <ConsoleLink className="mk-nav-signin" to={me ? '/app' : '/login'}>
             {me ? 'Dashboard' : 'Sign in'}
-          </Link>
-          <Link className="mk-nav-cta" to={me ? '/app' : '/register?plan=hobby'}>
+          </ConsoleLink>
+          <ConsoleLink className="mk-nav-cta" to={me ? '/app' : '/register?plan=hobby'}>
             {me ? 'Open console' : 'Start free trial'}
-          </Link>
+          </ConsoleLink>
           <button
             className="mk-nav-toggle"
             aria-label={open ? 'Close menu' : 'Open menu'}
@@ -73,10 +74,10 @@ export function MarketingNav() {
           <Link to="/pricing">Pricing</Link>
           <a href={hash('faq')}>Resources</a>
           <div className="mk-mobile-actions">
-            <Link to={me ? '/app' : '/login'}>{me ? 'Dashboard' : 'Sign in'}</Link>
-            <Link className="mk-nav-cta" to={me ? '/app' : '/register?plan=hobby'}>
+            <ConsoleLink to={me ? '/app' : '/login'}>{me ? 'Dashboard' : 'Sign in'}</ConsoleLink>
+            <ConsoleLink className="mk-nav-cta" to={me ? '/app' : '/register?plan=hobby'}>
               {me ? 'Open console' : 'Start free trial'}
-            </Link>
+            </ConsoleLink>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
+import { ConsoleLink } from '../components/ConsoleLink';
 import { CustomPlanCard } from '../components/CustomPlanCard';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
 import '../marketing.css';
@@ -87,9 +88,9 @@ export default function Pricing() {
             room, and cancel whenever you like.
           </p>
           <div className="mk-page-hero-actions">
-            <Link className="mk-btn mk-btn-primary mk-btn-lg" to={me ? '/app' : '/register'}>
+            <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to={me ? '/app' : '/register'}>
               {me ? 'Open console' : 'Start for free'}
-            </Link>
+            </ConsoleLink>
             <a className="mk-btn mk-btn-secondary mk-btn-lg" href="#compare">
               Compare plans
             </a>
@@ -117,9 +118,9 @@ export default function Pricing() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link className="mk-btn mk-btn-secondary mk-btn-block" to={me ? '/app' : '/register'}>
+              <ConsoleLink className="mk-btn mk-btn-secondary mk-btn-block" to={me ? '/app' : '/register'}>
                 {me ? 'Go to console' : 'Start for free'}
-              </Link>
+              </ConsoleLink>
               <div className="mk-plan-note">No card required. Upgrade any time.</div>
             </article>
 
@@ -137,12 +138,12 @@ export default function Pricing() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link
+              <ConsoleLink
                 className="mk-btn mk-btn-secondary mk-btn-block"
                 to={me ? '/billing' : '/register?plan=hobby'}
               >
                 {paidCta('hobby')}
-              </Link>
+              </ConsoleLink>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
 
@@ -161,12 +162,12 @@ export default function Pricing() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link
+              <ConsoleLink
                 className="mk-btn mk-btn-primary mk-btn-block"
                 to={me ? '/billing' : '/register?plan=pro'}
               >
                 {paidCta('pro')}
-              </Link>
+              </ConsoleLink>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
 
@@ -296,10 +297,10 @@ export default function Pricing() {
               <h2>Start free. Grow when you need to.</h2>
               <p>Every paid plan includes a 7-day trial and a friendly upgrade path.</p>
             </div>
-            <Link className="mk-btn mk-btn-warm mk-btn-lg" to={me ? '/billing' : '/register?plan=hobby'}>
+            <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to={me ? '/billing' : '/register?plan=hobby'}>
               {me ? 'Manage billing' : 'Start free trial'}
               <span aria-hidden="true">→</span>
-            </Link>
+            </ConsoleLink>
           </div>
         </section>
       </main>

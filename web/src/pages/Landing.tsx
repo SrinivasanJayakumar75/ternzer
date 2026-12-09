@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
+import { ConsoleLink } from '../components/ConsoleLink';
 import { CustomPlanCard } from '../components/CustomPlanCard';
 import { Icon } from '../components/Icon';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
@@ -54,13 +55,13 @@ export default function Landing() {
               Push code, get a live URL, and keep the whole stack under your control.
             </p>
             <div className="mk-hero-actions">
-              <Link className="mk-btn mk-btn-primary mk-btn-lg" to={primaryTo}>
+              <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to={primaryTo}>
                 {me ? primaryLabel : 'Start free trial'}
-              </Link>
+              </ConsoleLink>
               {me ? (
-                <Link className="mk-btn mk-btn-secondary mk-btn-lg" to="/app">
+                <ConsoleLink className="mk-btn mk-btn-secondary mk-btn-lg" to="/app">
                   Open dashboard
-                </Link>
+                </ConsoleLink>
               ) : (
                 <a className="mk-btn mk-btn-secondary mk-btn-lg" href="#how">
                   See how it works
@@ -291,9 +292,9 @@ export default function Landing() {
                 <li>Logs, rollbacks, env vars, and usage in one place.</li>
                 <li>Private services and workers never exposed to the internet.</li>
               </ul>
-              <Link className="mk-text-link" to={me ? '/app' : '/register'}>
+              <ConsoleLink className="mk-text-link" to={me ? '/app' : '/register'}>
                 {me ? 'Open your workspace' : 'Create your workspace'} <span>→</span>
-              </Link>
+              </ConsoleLink>
             </div>
 
             <div className="mk-split-visual" aria-hidden="true">
@@ -412,12 +413,12 @@ export default function Landing() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link
+              <ConsoleLink
                 className="mk-btn mk-btn-secondary mk-btn-block"
                 to={me ? '/billing' : '/register?plan=hobby'}
               >
                 {me ? 'Choose Hobby in billing' : 'Start 7-day free trial'}
-              </Link>
+              </ConsoleLink>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
 
@@ -436,12 +437,12 @@ export default function Landing() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link
+              <ConsoleLink
                 className="mk-btn mk-btn-primary mk-btn-block"
                 to={me ? '/billing' : '/register?plan=pro'}
               >
                 {isPaid ? 'Manage subscription' : 'Start 7-day free trial'}
-              </Link>
+              </ConsoleLink>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
 
@@ -505,10 +506,10 @@ export default function Landing() {
               <h2>Your next deploy is one push away.</h2>
               <p>Create a workspace, connect a repo, and watch it go live.</p>
             </div>
-            <Link className="mk-btn mk-btn-warm mk-btn-lg" to={primaryTo}>
+            <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to={primaryTo}>
               {me ? primaryLabel : 'Start free for 7 days'}
               <span aria-hidden="true">→</span>
-            </Link>
+            </ConsoleLink>
           </div>
         </section>
       </main>
