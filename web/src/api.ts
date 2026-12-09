@@ -1,0 +1,280 @@
+export type Team = { id: string; name: string; plan: string; createdAt: string };
+export type TeamRef = { team: Team; role: string };
+export type Me = { user: { id: string; email: string; name: string }; teams: TeamRef[]; activeTeamId: string };
+export type Project = { id: string; teamId: string; name: string; slug: string; createdAt: string };
+export type Environment = { id: string; projectId: string; name: string; kind: string };
+export type Service = {
+  id: string;
+  environmentId: string;
+  name: string;
+  kind: string;
+  privateService: boolean;
+  source: 'IMAGE' | 'GIT';
+  imageRef?: string | null;
+  repoUrl?: string | null;
+  branch?: string | null;
+  dockerfilePath?: string | null;
+  rootDirectory?: string | null;
+  startCommand?: string | null;
+  port?: number | null;
+  publicPort?: number | null;
+  internalHost: string;
+  healthcheckPath: string;
+  replicas: number;
+  cpuLimit: number;
+  memoryMb: number;
+  autoDeploy: boolean;
+  webhookSecret?: string | null;
+  lastCommitSha?: string | null;
+};
+export type Deployment = {
+  id: string;
+  serviceId: string;
+  seq: number;
+  status: string;
+  imageRef?: string | null;
+  commitSha?: string | null;
+  reason?: string | null;
+  error?: string | null;
+  createdAt: string;
+  readyAt?: string | null;
+};
+export type Domain = { id: string; serviceId: string; hostname: string; custom: boolean; certState: string };
+export type DomainView = {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  projectId: string;
+  projectName: string;
+  hostname: string;
+  custom: boolean;
+  certState: string;
+  verifiedAt?: string | null;
+  createdAt: string;
+};
+export type DomainTarget = {
+  serviceId: string;
+  serviceName: string;
+  projectId: string;
+  projectName: string;
+  environmentId: string;
+  environmentName: string;
+};
+export type DomainList = {
+  domains: DomainView[];
+  targets: DomainTarget[];
+  appsDomain: string;
+  ingressIp?: string | null;
+};
+export type DnsRecord = { type: string; name: string; value: string; ttl: number; purpose: string };
+export type DnsCheck = {
+  hostname: string;
+  status: 'platform' | 'pending_verification' | 'pending_dns' | 'active';
+  ownershipVerified: boolean;
+  routingReady: boolean;
+  apex: boolean;
+  expectedTxtValue: string;
+  foundTxt: string[];
+  foundCname: string[];
+  foundA: string[];
+  foundAaaa: string[];
+  cnameTarget: string;
+  ingressIp?: string | null;
+  records: DnsRecord[];
+  issues: string[];
+};
+export type Usage = {
+  plan: string;
+  planName: string;
+  projects: number;
+  services: number;
+  deployments: number;
+  projectLimit: number;
+  serviceLimit: number;
+  cpuUsed: number;
+  cpuLimit: number;
+  memoryUsedMb: number;
+  memoryLimitMb: number;
+  serviceCpuLimit: number;
+  serviceMemoryLimitMb: number;
+  domainLimit: number;
+};
+export type Plan = {
+  id: string;
+  name: string;
+  priceMinor: number;
+  projectLimit: number;
+  serviceLimit: number;
+  cpuLimit: number;
+  memoryMb: number;
+  domainLimit: number;
+  available: boolean;
+};
+export type Billing = {
+  plan: string;
+  status: string;
+  configured: boolean;
+  priceMinor: number;
+  currency: string;
+  trialDays: number;
+  currentPeriodEnd?: string | null;
+  trialEnd?: string | null;
+  cancelAtPeriodEnd: boolean;
+  hasSubscription: boolean;
+  provider: string;
+  plans: Plan[];
+};
+export type ServiceCard = { service: Service; domains: Domain[]; latest: Deployment | null };
+export type Overview = { project: Project; environments: Environment[]; services: ServiceCard[]; usage: Usage };
+export type Member = { userId: string; name: string; email: string; role: string; joinedAt: string };
+export type ApiToken = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt?: string | null };
+export type PublicConfig = {
+  demoEnabled: boolean;
+  signupEnabled: boolean;
+  billingConfigured: boolean;
+  passwordResetEnabled: boolean;
+  githubEnabled: boolean;
+  googleEnabled: boolean;
+};
+export type GithubStatus = {
+  configured: boolean;
+  connected: boolean;
+  repoAccess: boolean;
+  login?: string | null;
+  avatarUrl?: string | null;
+};
+export type GithubRepo = {
+  id: number;
+  name: string;
+  fullName: string;
+  visibilityPrivate: boolean;
+  cloneUrl: string;
+  htmlUrl: string;
+  defaultBranch: string;
+  language?: string | null;
+  description?: string | null;
+  updatedAt?: string | null;
+  owner: string;
+};
+export type GithubBranch = { name: string; sha: string; protectedBranch: boolean };
+
+const TEAM_KEY = 'dp.team';
+
+export function activeTeam(): string | null {
+  return localStorage.getItem(TEAM_KEY);
+}
+export function setActiveTeam(id: string) {
+  localStorage.setItem(TEAM_KEY, id);
+}
+
+export function toast(message: string, kind: 'ok' | 'error' = 'ok') {
+  window.dispatchEvent(new CustomEvent('dp:toast', { detail: { message, kind } }));
+}
+
+export function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const team = activeTeam();
+  if (team) headers['X-Team-Id'] = team;
+  const res = await fetch('/api/v1' + path, {
+    credentials: 'include',
+    ...init,
+    headers: { ...headers, ...(init.headers as Record<string, string> | undefined) },
+  });
+  if (res.status === 401) {
+    if (!path.startsWith('/auth/')) window.location.assign('/login');
+    throw new Error('not authenticated');
+  }
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(payload.error || res.statusText);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  publicConfig: () => req<PublicConfig>('/public/config'),
+  me: () => req<Me>('/auth/me'),
+  login: (email: string, password: string) =>
+    req<Me>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  signup: (name: string, email: string, password: string, teamName: string) =>
+    req<Me>('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password, teamName }) }),
+  forgotPassword: (email: string) =>
+    req<{ ok: boolean }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    req<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  logout: () => req<void>('/auth/logout', { method: 'POST' }),
+
+  githubStatus: () => req<GithubStatus>('/github/status'),
+  githubRepos: () => req<GithubRepo[]>('/github/repos'),
+  githubBranches: (owner: string, repo: string) =>
+    req<GithubBranch[]>(`/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`),
+  disconnectGithub: () => req<void>('/github/connection', { method: 'DELETE' }),
+
+  projects: () => req<{ project: Project; environments: Environment[] }[]>('/projects'),
+  createProject: (name: string) => req<{ project: Project }>('/projects', { method: 'POST', body: JSON.stringify({ name }) }),
+  deleteProject: (id: string) => req<void>(`/projects/${id}`, { method: 'DELETE' }),
+  overview: (id: string) => req<Overview>(`/projects/${id}/overview`),
+  createEnvironment: (projectId: string, name: string, kind: string) =>
+    req<Environment>(`/projects/${projectId}/environments`, { method: 'POST', body: JSON.stringify({ name, kind }) }),
+
+  createService: (body: Record<string, unknown>) =>
+    req<{ service: Service; domains: Domain[] }>('/services', { method: 'POST', body: JSON.stringify(body) }),
+  updateService: (id: string, body: Record<string, unknown>) =>
+    req<{ service: Service; domains: Domain[] }>(`/services/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteService: (id: string) => req<void>(`/services/${id}`, { method: 'DELETE' }),
+  env: (id: string) => req<Record<string, string>>(`/services/${id}/env`),
+  setEnv: (id: string, values: Record<string, string>) =>
+    req<Record<string, string>>(`/services/${id}/env`, { method: 'PUT', body: JSON.stringify(values) }),
+
+  deploy: (serviceId: string, reason = 'manual deploy') =>
+    req<Deployment>(`/services/${serviceId}/deployments`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  deployments: (serviceId: string) => req<Deployment[]>(`/services/${serviceId}/deployments?limit=25`),
+  deployment: (id: string) => req<Deployment>(`/deployments/${id}`),
+  stop: (id: string) => req<Deployment>(`/deployments/${id}/stop`, { method: 'POST' }),
+  rollback: (id: string) => req<Deployment>(`/deployments/${id}/rollback`, { method: 'POST' }),
+
+  domains: () => req<DomainList>('/domains'),
+  addDomain: (serviceId: string, hostname: string) =>
+    req<Domain>(`/services/${serviceId}/domains`, { method: 'POST', body: JSON.stringify({ hostname }) }),
+  removeDomain: (id: string) => req<void>(`/domains/${id}`, { method: 'DELETE' }),
+  verifyDomain: (id: string) => req<Domain>(`/domains/${id}/verify`, { method: 'POST' }),
+  checkDomain: (id: string) => req<DnsCheck>(`/domains/${id}/check`, { method: 'POST' }),
+  domainDns: (id: string) => req<Record<string, string>>(`/domains/${id}/dns`),
+
+  team: (id: string) => req<{ team: Team; members: Member[]; usage: Usage; role: string }>(`/teams/${id}`),
+  members: (id: string) => req<Member[]>(`/teams/${id}/members`),
+  addMember: (id: string, email: string, role: string) =>
+    req<Member[]>(`/teams/${id}/members`, { method: 'POST', body: JSON.stringify({ email, role }) }),
+  removeMember: (id: string, userId: string) => req<void>(`/teams/${id}/members/${userId}`, { method: 'DELETE' }),
+  usage: (id: string) => req<Usage>(`/teams/${id}/usage`),
+  billing: () => req<Billing>('/billing'),
+  startCheckout: (plan: string) =>
+    req<{ url: string }>(`/billing/checkout?plan=${encodeURIComponent(plan)}`, { method: 'POST' }),
+  billingPortal: () => req<{ url: string }>('/billing/portal', { method: 'POST' }),
+  tokens: () => req<ApiToken[]>('/auth/tokens'),
+  createToken: (name: string) => req<{ token: ApiToken; value: string }>('/auth/tokens', { method: 'POST', body: JSON.stringify({ name }) }),
+  revokeToken: (id: string) => req<void>(`/auth/tokens/${id}`, { method: 'DELETE' }),
+};
+
+export function streamLogs(
+  deploymentId: string,
+  onLog: (line: string) => void,
+  onStatus: (status: string) => void,
+): () => void {
+  const es = new EventSource(`/api/v1/deployments/${deploymentId}/logs/stream`);
+  es.addEventListener('log', (e) => onLog((e as MessageEvent).data));
+  es.addEventListener('status', (e) => {
+    onStatus((e as MessageEvent).data);
+    es.close();
+  });
+  es.onerror = () => es.close();
+  return () => es.close();
+}

@@ -1,0 +1,73 @@
+package dev.dp.platform.billing;
+
+import java.util.List;
+
+/**
+ * Fixed plan catalogue for the single-VPS launch. These limits are intentionally
+ * enforced at both the workspace and per-service level so a customer cannot
+ * consume the whole host by creating many large services.
+ */
+public final class PlanLimits {
+
+    public record Limits(
+            String id,
+            String name,
+            long priceMinor,
+            int projectLimit,
+            int serviceLimit,
+            double teamCpuLimit,
+            int teamMemoryLimitMb,
+            double serviceCpuLimit,
+            int serviceMemoryLimitMb,
+            int domainLimit
+    ) {
+        public boolean paid() {
+            return priceMinor > 0;
+        }
+    }
+
+    public static final Limits FREE = new Limits(
+            "free", "Free", 0L,
+            3, 5,
+            0.5, 1024,
+            0.25, 512,
+            1);
+
+    public static final Limits HOBBY = new Limits(
+            "hobby", "Hobby", 49_900L,
+            10, 10,
+            1.0, 2048,
+            0.5, 1024,
+            3);
+
+    public static final Limits PRO = new Limits(
+            "pro", "Pro", 199_900L,
+            100, 40,
+            4.0, 8192,
+            2.0, 4096,
+            20);
+
+    private static final List<Limits> ALL = List.of(FREE, HOBBY, PRO);
+    private static final List<Limits> PAID = List.of(HOBBY, PRO);
+
+    private PlanLimits() {
+    }
+
+    public static List<Limits> all() {
+        return ALL;
+    }
+
+    public static List<Limits> paid() {
+        return PAID;
+    }
+
+    public static Limits forPlan(String plan) {
+        if (plan == null || plan.isBlank() || "free".equalsIgnoreCase(plan)) return FREE;
+        if ("hobby".equalsIgnoreCase(plan)) return HOBBY;
+        return PRO;
+    }
+
+    public static boolean isPaid(String plan) {
+        return plan != null && ("hobby".equalsIgnoreCase(plan) || "pro".equalsIgnoreCase(plan));
+    }
+}

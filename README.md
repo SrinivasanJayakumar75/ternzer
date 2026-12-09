@@ -1,0 +1,531 @@
+# Ternzer — a self-hosted Railway
+
+Ternzer (formerly `dp`) is a multi-tenant deployment platform: sign up, create a project,
+connect a Git repo or a Docker image, and get a URL. Spring Boot control plane, React
+dashboard, Postgres, Traefik, and the Docker engine on one host. The marketing site at `/`
+is branded Ternzer; the dashboard lives at `/app`.
+
+```
+browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres (control plane)
+                                     │
+                                     ▼
+                              worker (same jar) ──► docker build / run
+                                     │
+                              Traefik ◄── route files in ./data/traefik/dynamic
+```
+
+## What is in the box
+
+### Product (SaaS layer)
+
+| Capability | Status |
+|---|---|
+| Email/password accounts, signup creates a team + starter project | ✅ |
+| **GitHub OAuth login** with account linking + repo scope for private repositories | ✅ |
+| **Google OAuth login/signup** with verified-email account linking | ✅ |
+| Sessions (HttpOnly, Secure in production, SameSite=Lax, 30 days) | ✅ |
+| Self-service password reset over SMTP (1-hour single-use links) | ✅ |
+| Teams, memberships (`OWNER` / `ADMIN` / `MEMBER`), team switcher | ✅ |
+| Per-team API tokens, revocation, last-used tracking | ✅ |
+| Multi-tenant isolation: every resource is scoped by team | ✅ |
+| Fixed plan caps with workspace CPU/RAM enforcement (Free, Hobby, Pro) | ✅ |
+| Polar billing: Hobby ₹499/month and Pro ₹1,999/month, 7-day free trial | ✅ |
+| Modern light landing page with product preview, pricing, FAQ and trial CTA | ✅ |
+| React dashboard: projects, services, deployments, variables, domains, logs | ✅ |
+| Members, tokens, usage, billing pages | ✅ |
+
+### Platform (deploy engine)
+
+| Capability | Status |
+|---|---|
+| Projects → environments → services | ✅ |
+| Deploy a **Docker image** | ✅ |
+| Deploy from **Git** (Dockerfile, or generated for `package.json` / `pom.xml` / `requirements.txt`) | ✅ |
+| **GitHub repository + branch picker** (public and private repos via OAuth token) | ✅ |
+| **Monorepo builds**: repository root directory + Dockerfile path | ✅ |
+| **Background workers**: long-running processes with no HTTP route | ✅ |
+| **Postgres / MySQL database presets** with generated credentials, named volume and TCP health check | ✅ |
+| **Private services** with stable internal DNS (`dp-svc-…`) and no public HTTP route | ✅ |
+| Optional **host TCP exposure** for databases and raw TCP services | ✅ |
+| Immutable, numbered deployments + audit trail | ✅ |
+| Build logs + live streaming over SSE | ✅ |
+| Container runtime logs (last 300 lines, auto-refresh) | ✅ |
+| Deployment failure reasons shown inline + in the log drawer | ✅ |
+| Automatic container port detection from image `EXPOSE` | ✅ |
+| Editable port / health path / CPU / memory after creation | ✅ |
+| CPU/RAM allocation while creating a service | ✅ |
+| Health-gated **zero-downtime** cutover | ✅ |
+| Automatic hostnames (`*.apps.localhost` locally) | ✅ |
+| Custom domains, DNS records, live DNS checks, TXT verification, apex-domain A records | ✅ |
+| HTTPS + automatic Let's Encrypt certificates (production overlay) | ✅ |
+| Rollback, stop, delete | ✅ |
+| Env vars (create-time and editable, encrypted at rest), named volumes | ✅ |
+| **Auto deploy on push**: signed GitHub webhook + polling fallback, per service | ✅ |
+| Crash detection + restart budget, stale-deploy reaper | ✅ |
+
+### Not in v1 (documented gaps)
+
+- Replicas > 1 (column exists, one container runs).
+- Off-host HA, multi-node scheduling, and managed database failover.
+- Email verification, SAML/enterprise SSO, and invitations by email
+  (members must already have an account). Billing is Polar, not Stripe.
+- GitHub App install flow and automatic webhook creation. OAuth repo selection and private
+  clones work; push triggers use a repo webhook or the polling fallback (see `docs/api.md`).
+- Sandboxing for untrusted customer builds. Only invite trusted users until builds run in
+  an isolated worker with resource limits and no host Docker socket.
+- Automatic off-site backup upload. The production overlay writes daily local dumps;
+  copy them to object storage and test restores.
+
+See `docs/adr/0001-scope.md` for the reasoning and upgrade paths.
+
+## Quickstart
+
+Prerequisites: Docker Desktop (Compose), Java 21+, Git.
+
+```powershell
+mvn -f platform/pom.xml -DskipTests package      # api/worker jar
+docker compose up -d --build                     # postgres, traefik, api, worker, web
+```
+
+| URL | What |
+|---|---|
+| **http://localhost:3000** | **Ternzer landing page (start here)** |
+| http://localhost:3000/app | Dashboard (sign in first) |
+| http://localhost:3000/domains | Custom domains, DNS records and live checks |
+| http://localhost:3000/billing | Plan, trial and Polar billing portal |
+| http://localhost:8090/actuator/health | API health |
+| http://localhost:8081 | Traefik dashboard |
+
+The first boot creates a demo account when no users exist:
+
+```
+demo@dp.dev / demo1234
+```
+
+It owns the pre-existing `default` team (with the `whoami`, `git-demo` and `cli-demo`
+services from earlier smoke tests). You can also create a fresh account — that provisions
+a new team and a `my-app` project.
+
+The dashboard talks to the API through the `web` container's nginx proxy (`/api` → `api:8080`),
+so the session cookie is same-origin. The API itself is on `8090` for CLI/CI use.
+
+## Production deployment (single host)
+
+The base Compose file is a local-development stack. The production overlay adds TLS,
+HTTP-to-HTTPS redirects, Let's Encrypt, secure cookies, required secrets, and daily backups.
+
+**Full VPS runbook:** [docs/vps-deployment.md](docs/vps-deployment.md). The short path is:
+
+```bash
+sudo bash scripts/vps-bootstrap.sh
+cp .env.production.example .env
+# fill .env; see docs/vps-deployment.md
+bash scripts/preflight-prod.sh
+bash scripts/deploy-prod.sh
+```
+
+The API image now compiles the Spring Boot jar inside Docker, so Maven does not need to be
+installed on the VPS. Public signups remain unsafe until builds are isolated from the host
+Docker socket; use `DP_SIGNUP_ENABLED=false` for the first launch.
+
+### 1. DNS and firewall
+
+Point these records at the host's public IPv4:
+
+| Record | Example | Purpose |
+|---|---|---|
+| `A` | `console.example.com` | Dashboard + API proxy |
+| `A` | `*.apps.example.com` | Generated service hostnames |
+| `A` | `example.com` | Optional apex custom domains |
+
+Open **80** and **443** only. Do not publish `3000`, `8081`, or `8090`; they are bound to
+loopback in Compose. TLS certificates are issued on demand through the Traefik HTTP-01 /
+TLS-ALPN challenge, so port 443 must be reachable from the internet.
+
+### 2. Configure the environment
+
+```bash
+cp .env.production.example .env
+# edit .env and fill every blank
+openssl rand -base64 48   # DP_SECRET_KEY
+openssl rand -base64 36   # DP_API_TOKEN
+openssl rand -base64 32   # DP_DB_PASSWORD
+```
+
+Set `DP_CONSOLE_HOST`, `DP_APPS_DOMAIN`, `DP_INGRESS_IP`, `DP_ACME_EMAIL`, and
+`DP_DASHBOARD_URL=https://<console host>`. Keep `DP_COOKIE_SECURE=true` and
+`DP_DEMO_SEED=false`. Configure SMTP if customers should reset passwords themselves.
+
+Back up `DP_SECRET_KEY` separately from the database: without it, encrypted service
+environment variables cannot be recovered. Do not rotate it without re-saving existing
+variables under the new key.
+
+On an empty database with `DP_SIGNUP_ENABLED=false`, set `DP_BOOTSTRAP_EMAIL` and a
+16+ character `DP_BOOTSTRAP_PASSWORD`. The first API boot creates that owner once; you can
+remove `DP_BOOTSTRAP_PASSWORD` afterwards. Otherwise, temporarily enable signup for the
+first account, then disable it again.
+
+### GitHub OAuth (login + repository picker)
+
+Create a **GitHub OAuth App** (Settings → Developer settings → OAuth Apps), not a GitHub App:
+
+| Field | Value |
+|---|---|
+| Homepage URL | `https://<console host>` |
+| Authorization callback URL | `https://<console host>/api/v1/auth/github/callback` |
+
+Set `DP_GITHUB_CLIENT_ID` and `DP_GITHUB_CLIENT_SECRET`. The app requests
+`read:user user:email repo`, so connected users can list and clone private repositories.
+`DP_GITHUB_OAUTH_CALLBACK_URL` is optional and defaults to
+`<DP_DASHBOARD_URL>/api/v1/auth/github/callback`.
+
+When the values are blank, password auth still works and the dashboard hides the GitHub
+button. OAuth state is HMAC-signed with `DP_SECRET_KEY` and expires after 10 minutes.
+Connection tokens are encrypted in `user_github`; repo clone credentials are stored per
+service and never returned by the API.
+
+### Google OAuth (login + signup)
+
+Create a **Google OAuth 2.0 Web application** in Google Cloud Console:
+
+| Field | Value |
+|---|---|
+| Authorized JavaScript origin | `https://<console host>` |
+| Authorized redirect URI | `https://<console host>/api/v1/auth/google/callback` |
+
+Set `DP_GOOGLE_CLIENT_ID` and `DP_GOOGLE_CLIENT_SECRET`. The app requests only
+`openid email profile`. Google access tokens are used once for the userinfo call and are
+not stored. OAuth state is HMAC-signed and expires after 10 minutes. A verified Google
+email links to an existing password account automatically; new accounts are created only
+when `DP_SIGNUP_ENABLED=true`.
+`DP_GOOGLE_OAUTH_CALLBACK_URL` is optional and defaults to
+`<DP_DASHBOARD_URL>/api/v1/auth/google/callback`.
+
+When the values are blank, password auth still works and the dashboard hides the Google
+button.
+
+### 3. Build and start
+
+```bash
+bash scripts/preflight-prod.sh
+bash scripts/deploy-prod.sh
+```
+
+The API image compiles the Spring Boot jar inside Docker, so Maven does not need to be
+installed on the VPS. The deploy script builds images, starts the stack, and waits for the
+API health endpoint.
+
+The API startup check prints `production security checks passed` when it sees a real
+`DP_SECRET_KEY`, non-default DB/API credentials, secure cookies, no demo seed, and TLS
+routing. Fix any `SECURITY:` errors before inviting customers.
+
+### 4. Verify
+
+```bash
+curl -I https://console.example.com
+curl -fsS https://console.example.com/api/v1/public/config
+# deployed app + custom domain
+curl -I https://my-service.apps.example.com
+```
+
+Redeploy existing services after switching the production overlay on: route files are
+generated on deploy and must move from the `web` entrypoint to `websecure` with a
+`certResolver`. Deploy once more from the dashboard after the first production boot.
+
+### 5. Backups
+
+The `backup` service writes a compressed logical dump to `./backups` every 24 hours and
+keeps 14 days. Copy those files to object storage on a schedule, and test a restore:
+
+```bash
+bash scripts/backup-now.sh
+bash scripts/backup-offhost.sh          # requires rclone + DP_BACKUP_REMOTE
+bash scripts/restore.sh backups/ternzer-20260101-030000.sql.gz
+```
+
+The restore script stops the API and worker, replaces the public schema, restores the dump,
+and starts them again. On Windows, `scripts/backup-now.ps1` creates the same dump.
+
+The control-plane dump does not include customer-created database volumes (`dp-vol-*`).
+Back those up separately.
+
+### Remaining launch gates
+
+TLS, secure cookies, encrypted secrets, brute-force limits, status checks, and local
+backups are handled. Before opening public signups, still isolate untrusted builds (no
+host Docker socket, CPU/memory/network limits), move backups off-host, add external
+uptime/metrics/alerting, and verify Polar checkout + webhook events with live credentials.
+
+## Auth model
+
+Three ways in, all resolved by `AuthFilter`:
+
+1. **Session cookie** `dp_session` — browser. Set by `/auth/login`, `/auth/signup`, and
+   the GitHub/Google OAuth callbacks. HttpOnly, SameSite=Lax, 30-day expiry, and `Secure` when
+   `DP_COOKIE_SECURE=true`. Login/signup/reset attempts are rate-limited in memory by email
+   and client IP.
+2. **Personal API token** `dpt_…` — created in *API tokens*. Only a SHA-256 hash is stored.
+   The token belongs to a team, so it cannot cross tenants.
+3. **`DP_API_TOKEN`** (default `dev-token`) — legacy bootstrap token used by the local CLI
+   and smoke tests; it acts inside the `default` team. Treat it as a break-glass credential.
+
+Team context comes from the `X-Team-Id` header (the dashboard sets it from the team
+switcher). If omitted, the user's first membership is used. A token always acts within its
+own team. Anything outside the active team returns **404**, not 403, so ids cannot be probed.
+
+Sample:
+
+```powershell
+# create a token in the UI, then:
+$h = @{ Authorization = "Bearer dpt_…"; "Content-Type" = "application/json" }
+Invoke-RestMethod http://localhost:8090/api/v1/projects -Headers $h
+```
+
+## Deploy your first service (API)
+
+```powershell
+$h = @{ Authorization = "Bearer dev-token"; "Content-Type" = "application/json" }
+$projects = Invoke-RestMethod http://localhost:8090/api/v1/projects -Headers $h
+$envId = $projects[0].environments[0].id
+
+$svc = Invoke-RestMethod -Method Post -Uri http://localhost:8090/api/v1/services -Headers $h -Body (@{
+  environmentId = $envId; name = "whoami"; source = "IMAGE"; imageRef = "traefik/whoami"; port = 80
+} | ConvertTo-Json)
+
+$dep = Invoke-RestMethod -Method Post -Uri "http://localhost:8090/api/v1/services/$($svc.service.id)/deployments" `
+        -Headers $h -Body '{"reason":"first deploy"}'
+```
+
+Poll `/api/v1/deployments/{id}` until `ACTIVE`, then:
+
+```powershell
+$domain = (Invoke-RestMethod "http://localhost:8090/api/v1/services/$($svc.service.id)/domains" -Headers $h)[0].hostname
+curl.exe -H "Host: $domain" http://localhost/
+```
+
+`*.localhost` resolves to 127.0.0.1 in Chrome/Firefox, so the generated URL also works
+directly in a browser.
+
+## CLI
+
+```powershell
+$env:DP_URL = 'http://localhost:8090'; $env:DP_TOKEN = 'dev-token'   # or a dpt_ token
+
+./cli/dp.ps1 projects
+./cli/dp.ps1 create default -Name api -Image nginx:alpine -Port 80
+./cli/dp.ps1 deploy <serviceId> -Watch
+./cli/dp.ps1 status <deploymentId>
+./cli/dp.ps1 logs <deploymentId>
+./cli/dp.ps1 env <serviceId> -Set DATABASE_URL=postgres://…
+./cli/dp.ps1 domains <serviceId>
+./cli/dp.ps1 rollback <deploymentId> -Watch
+```
+
+## Architecture
+
+- **`web/`** — React 18 + TypeScript + Vite SPA. Built to static assets, served by nginx,
+  which also proxies `/api` (buffering disabled for SSE).
+- **`api`** — Spring Boot 3.3 / Java 21, virtual threads, `JdbcClient`, Flyway. Stateless;
+  session/token lookups are DB-backed. Never runs builds (`DP_WORKER_ENABLED=false`).
+- **`worker`** — the same jar with `DP_WORKER_ENABLED=true`. Claims `QUEUED` deployments
+  atomically in Postgres, shells out to `docker` (build/pull/run), health-probes on the
+  private `dp-probe` network, then attaches to `dp-apps` with a stable internal alias.
+  Public services also get a Traefik route; private services and databases do not.
+- **Traefik** — file provider. `RouteConfig` writes one YAML per deployment, so routing is
+  atomic data, not a proxy reload. Upstreams are container names (Docker DNS), so daemon
+  restarts never leave stale IPs.
+
+**Deployment state machine**
+
+```
+QUEUED → CLAIMED → BUILDING → BUILT → DEPLOYING → STARTING → HEALTHY → ACTIVE
+                 ↘ BUILD FAILED                              ↘ FAILED / CRASHED
+ACTIVE → SUPERSEDED (a newer deployment took traffic)
+```
+
+**Zero-downtime cutover:** create the new container on `dp-probe`, wait for its health
+check, connect it to `dp-apps`, write the route, then drain (`SIGTERM`) and remove the old
+one. Two versions never share traffic, and nothing is restarted in place.
+
+## Configuration
+
+Environment variables (defaults in `platform/src/main/resources/application.yml`).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DP_API_TOKEN` | `dev-token` | Legacy bootstrap bearer token (`default` team) |
+| `DP_DASHBOARD_URL` | `http://localhost:3000` | Where `:8090/` redirects humans |
+| `DP_APPS_DOMAIN` | `apps.localhost` | Suffix for generated hostnames |
+| `DP_INGRESS_IP` | — | Public IPv4 for apex/root domain A records |
+| `DP_DOCKER_NETWORK` | `dp-apps` | Shared service network; Traefik and stable internal DNS aliases live here |
+| `DP_PROBE_NETWORK` | `dp-probe` | Private network used for health checks |
+| `DP_TCP_PORT_RANGE_START` / `DP_TCP_PORT_RANGE_END` | `30000` / `30999` | Host port range auto-assigned to TCP-exposed services |
+| `DP_TCP_BIND_IP` | `0.0.0.0` | Host interface for published TCP ports; use `127.0.0.1` to keep them local |
+| `DP_DATA_DIR` | `/data` | Build dirs, logs, Traefik route files |
+| `DP_STARTUP_GRACE_SECONDS` | `120` | Health-check window for a new container; raise it for slow JVM apps on tight CPU limits |
+| `DP_DRAIN_SECONDS` | `5` | Grace period before killing the old container |
+| `DP_MAX_RESTARTS` | `5` | Restart budget before marking a service `CRASHED` |
+| `DP_BUILD_TIMEOUT_MINUTES` | `20` | Max build duration |
+| `DP_WORKER_ENABLED` | `true` | `false` on API-only instances |
+| `DP_ENV` | `development` | Set to `production` for startup security checks |
+| `DP_COOKIE_SECURE` | `false` | Set `true` when the dashboard is HTTPS |
+| `DP_DEMO_SEED` | `true` | Seeds `demo@dp.dev` on an empty local DB; turn off in production |
+| `DP_SIGNUP_ENABLED` | `true` | `false` makes account creation invite-only |
+| `DP_BOOTSTRAP_EMAIL` / `DP_BOOTSTRAP_PASSWORD` | — | One-time first owner when signup + demo seed are off |
+| `DP_SECRET_KEY` | — | Encrypts service env vars with AES-256-GCM at rest |
+| `DP_AUTH_MAX_ATTEMPTS` / `DP_AUTH_WINDOW_MINUTES` | `10` / `15` | Login/signup/reset brute-force window |
+| `DP_GITHUB_CLIENT_ID` / `DP_GITHUB_CLIENT_SECRET` | — | Enables GitHub login and the repository picker |
+| `DP_GOOGLE_CLIENT_ID` / `DP_GOOGLE_CLIENT_SECRET` | — | Enables Google login and signup |
+| `DP_TRAEFIK_ENTRYPOINT` / `DP_TRAEFIK_TLS` | `web` / `false` | Route entrypoint and TLS block; production overlay sets `websecure` / `true` |
+| `DP_TRAEFIK_CERT_RESOLVER` | `le` | Traefik certificate resolver name |
+| `DP_ACME_EMAIL` | — | Let's Encrypt account email (production overlay) |
+| `DP_SMTP_HOST` / `DP_SMTP_PORT` | — / `587` | Outbound mail; password reset is disabled while host is blank |
+| `DP_SMTP_USERNAME` / `DP_SMTP_PASSWORD` | — | SMTP credentials |
+| `DP_SMTP_AUTH` / `DP_SMTP_STARTTLS` | `true` / `true` | SMTP transport security |
+| `DP_MAIL_FROM` | `no-reply@ternzer.dev` | From address for reset email |
+| `DP_POLAR_ACCESS_TOKEN` | — | Polar organization access token |
+| `DP_POLAR_PRODUCT_ID` | — | ID of the recurring monthly Pro product (₹1,999) |
+| `DP_POLAR_HOBBY_PRODUCT_ID` | — | ID of the recurring monthly Hobby product (₹499) |
+| `DP_POLAR_WEBHOOK_SECRET` | — | Signing secret for `/api/v1/hooks/polar` |
+| `DP_POLAR_SERVER` | `https://api.polar.sh` | Use `https://sandbox-api.polar.sh` to test |
+| `DP_POLAR_SUCCESS_URL` | `http://localhost:3000/billing?checkout_id={CHECKOUT_ID}` | Checkout return URL |
+| `DP_POLAR_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Back link in the Polar portal |
+| `DP_POLAR_TRIAL_DAYS` | `7` | Trial length sent on checkout |
+| `DP_POLAR_PRICE_MINOR` | `199900` | Pro price in minor units (paise); ₹1,999 |
+| `DP_POLAR_HOBBY_PRICE_MINOR` | `49900` | Hobby price in minor units (paise); ₹499 |
+| `DP_POLAR_CURRENCY` | `inr` | Presentment currency |
+
+## Plans and billing (Polar)
+
+The launch pricing is deliberately flat so a single VPS cannot be oversold by one team:
+
+| Plan | Price | Projects | Services | Workspace cap | Per-service cap |
+|---|---|---|---|---|---|
+| Free | ₹0 | 3 | 5 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
+| Hobby | ₹499/month | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
+| Pro | ₹1,999/month | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
+
+Both paid plans include a **7-day free trial**. Workspace CPU/RAM caps are enforced when a
+service is created or resized; the per-service cap prevents one container from consuming the
+whole workspace. Polar is the merchant of record.
+
+1. In Polar, create two **recurring monthly** products: Hobby at ₹499 and Pro at ₹1,999.
+   Checkout overrides the catalog amount with the values above and adds the trial.
+2. Create an organization access token and copy both product IDs.
+3. Add a webhook endpoint pointing at `https://<your-host>/api/v1/hooks/polar`, subscribe to
+   `subscription.*` and `customer.state_changed`, and use API version `2026-10`.
+4. Set `DP_POLAR_ACCESS_TOKEN`, `DP_POLAR_PRODUCT_ID`, `DP_POLAR_HOBBY_PRODUCT_ID`, and
+   `DP_POLAR_WEBHOOK_SECRET` (see `.env.example`), then restart `api`.
+
+The backend creates checkout sessions with `external_customer_id = team id`, copies
+`team_id` and the chosen `plan` into subscription metadata, and verifies Standard Webhooks
+signatures. A verified `subscription.active`/`trialing` event flips `teams.plan` to `hobby`
+or `pro`; `revoked` returns the team to `free`. Webhook ids are stored for idempotency.
+Plan changes and cancellation use the Polar customer portal.
+
+Billing is optional: when the Polar variables are unset, the landing page and free plan
+still work and the Billing page explains that the instance is not configured.
+
+## Domains and DNS
+
+Every service gets a platform hostname automatically. The **Domains** page (`/domains`)
+manages custom hostnames across the whole workspace:
+
+1. Add a hostname and choose the target service.
+2. Copy the generated records into your DNS provider:
+   - `TXT _dp-verify.<host>` proves ownership.
+   - `CNAME <host> -> DP_APPS_DOMAIN` routes subdomains.
+   - `A <host> -> DP_INGRESS_IP` routes apex/root domains, because a CNAME at the zone
+     apex is not valid DNS.
+3. Click **Recheck DNS** to see the live TXT, CNAME, A, and AAAA values.
+4. Click **Verify ownership**, then deploy or redeploy the service so Traefik publishes the
+   new hostname. Unverified custom hostnames are intentionally not routed.
+
+Ternzer is not an authoritative DNS host: it generates the correct records and verifies
+them, while your existing DNS provider remains the source of truth. Live checks use the
+container's resolver, so give changes a few minutes to propagate. On a local install,
+`DP_APPS_DOMAIN` defaults to `apps.localhost`; set it to a publicly resolvable hostname
+before using a real custom domain. In production, Traefik issues and renews certificates
+for both platform and verified custom hostnames; unverified domains are not routed.
+
+## Private services and databases
+
+Create a service and choose **Database** to provision PostgreSQL 16 or MySQL 8.4. Ternzer
+generates the database/user/password environment variables and a named volume for data.
+The service is private by default: it gets no public HTTP route, but it has a stable
+hostname on the shared `dp-apps` network.
+
+- Internal address: `dp-svc-<12 hex chars>:<container port>` (shown on the service card
+  and in Settings → Networking). Use it from another service's environment, for example
+  `DATABASE_URL=postgres://ternzer:<password>@dp-svc-123456789abc:5432/app`.
+- The alias depends only on the service id, so it survives renames and redeploys.
+- Database readiness is checked over TCP, not HTTP, with a first-boot grace of up to 180s.
+- Networking changes (private/public, TCP exposure) take effect on the next deployment.
+  The dashboard redeploys automatically when you save those changes; API clients should
+  call `POST /services/{id}/deployments`.
+- **Expose a host TCP port** reserves a port from `DP_TCP_PORT_RANGE_*` and publishes it
+  on `DP_TCP_BIND_IP`. This is deliberately opt-in: exposing a database to the internet is
+  risky. Prefer the internal hostname for app-to-database traffic and restrict the public
+  port in your firewall if external clients need it.
+- TCP-exposed services cannot overlap old and new containers on the same host port, so
+  their redeploy stops the old container before starting the new one (brief downtime).
+- Database data lives in Docker named volumes (`dp-vol-*`). The control-plane backup job
+  does **not** back these up: snapshot or dump them separately and copy the backups
+  off-host before relying on them.
+- Private services share the host's Docker network. They are not routable from the
+  internet through Traefik, but they are not a substitute for per-tenant network isolation.
+  Do not run untrusted customer workloads until build/runtime isolation is added.
+
+## Project layout
+
+```
+platform/                     Spring Boot control plane + worker
+  src/main/java/dev/dp/platform/
+    identity/                 users, teams, memberships, sessions, API tokens, bootstrap
+    projects/                 projects, environments, project overview endpoint
+    services/                 services, env vars, volumes
+    deployments/              state machine, DB queue, orchestrator, reconciler, SSE
+    builds/                   git clone + docker build + framework detection
+    runtime/                  DockerRuntime, health probe, Traefik route files
+    networking/               domains + DNS verification
+    billing/                  Polar checkout, portal, signed webhooks, entitlements
+    common/                   tenancy guards, auth thread-context, errors, audit log, secret cipher
+  src/main/resources/db/migration/    V1 schema … V6 password reset
+  src/test/java/…             routing + webhook unit tests
+web/                          React + Vite dashboard and landing page
+  src/pages/                  Landing, auth, Projects, Project, Billing, Domains, Members, Tokens, Usage
+  src/components/             AppShell, Modal, Status, LogDrawer, Icon
+  Dockerfile, nginx.conf      static build + /api reverse proxy + security headers
+docker-compose.yml            local stack: postgres, traefik, api, worker, web
+docker-compose.prod.yml       TLS overlay: ACME, HTTPS redirect, backups, required secrets
+scripts/                      backup/restore helpers
+cli/dp.ps1                    PowerShell CLI
+docs/                         API reference + decision records
+```
+
+## Tests
+
+```powershell
+mvn -f platform/pom.xml test     # backend unit tests
+npm --prefix web run build       # type-check + production bundle
+```
+
+The integration path (signup → tenant isolation → deploy image → domain → rollback) is
+exercised manually against the running stack; see the smoke commands in this README.
+
+## Troubleshooting
+
+- **Dashboard shows "not authenticated"** — sign in at `/login`. The session cookie is
+  HttpOnly; clearing site data logs you out.
+- **`401` from the API** — use a `dpt_` token from the UI or the legacy `DP_API_TOKEN`.
+- **`403 you are not a member of that team`** — the `X-Team-Id` header points at a team the
+  caller does not belong to.
+- **`404` on a resource you can see in the DB** — tenancy is doing its job: the resource
+  belongs to another team.
+- **Deployment stuck in `QUEUED`** — worker not running, or `DP_WORKER_ENABLED=false`
+  everywhere. Check `docker compose logs worker`.
+- **`FAILED` with "health check did not pass"** - wrong `port` or `healthcheckPath`, or the app is still starting. Slow JVM apps on low CPU limits may need a larger `DP_STARTUP_GRACE_SECONDS` (default `120`).
+- **404 from Traefik but deployment is `ACTIVE`** — inspect `data/traefik/dynamic/` and
+  `docker compose logs traefik`.
+- **Rebuild loop / `image already exists`** — never add `build:` to the worker service; it
+  shares the `dp/platform:dev` image built by `api`.

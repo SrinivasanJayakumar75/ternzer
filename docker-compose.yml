@@ -1,0 +1,185 @@
+name: dp
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dp
+      POSTGRES_USER: dp
+      POSTGRES_PASSWORD: ${DP_DB_PASSWORD:-dp}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dp -d dp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *default-logging
+    networks: [control]
+
+  traefik:
+    image: traefik:v3.5
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --api.insecure=true
+      - --log.level=INFO
+    ports:
+      - "80:80"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./data/traefik/dynamic:/etc/traefik/dynamic:ro
+    restart: unless-stopped
+    logging: *default-logging
+    networks: [apps]
+
+  api:
+    build: ./platform
+    image: dp/platform:dev
+    environment:
+      DP_DB_URL: jdbc:postgresql://postgres:5432/dp
+      DP_DB_USER: dp
+      DP_DB_PASSWORD: ${DP_DB_PASSWORD:-dp}
+      DP_API_TOKEN: ${DP_API_TOKEN:-dev-token}
+      DP_DATA_DIR: /data
+      DP_DASHBOARD_URL: ${DP_DASHBOARD_URL:-http://localhost:3000}
+      DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
+      DP_INGRESS_IP: ${DP_INGRESS_IP:-}
+      DP_DOCKER_NETWORK: dp-apps
+      DP_PROBE_NETWORK: dp-probe
+      DP_WORKER_ENABLED: "false"
+      DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
+      DP_COOKIE_SECURE: ${DP_COOKIE_SECURE:-false}
+      DP_DEMO_SEED: ${DP_DEMO_SEED:-true}
+      DP_SIGNUP_ENABLED: ${DP_SIGNUP_ENABLED:-true}
+      DP_BOOTSTRAP_EMAIL: ${DP_BOOTSTRAP_EMAIL:-}
+      DP_BOOTSTRAP_PASSWORD: ${DP_BOOTSTRAP_PASSWORD:-}
+      DP_SECRET_KEY: ${DP_SECRET_KEY:-}
+      DP_TRAEFIK_ENTRYPOINT: ${DP_TRAEFIK_ENTRYPOINT:-web}
+      DP_TRAEFIK_TLS: ${DP_TRAEFIK_TLS:-false}
+      DP_TRAEFIK_CERT_RESOLVER: ${DP_TRAEFIK_CERT_RESOLVER:-le}
+      DP_AUTH_MAX_ATTEMPTS: ${DP_AUTH_MAX_ATTEMPTS:-10}
+      DP_AUTH_WINDOW_MINUTES: ${DP_AUTH_WINDOW_MINUTES:-15}
+      DP_GITHUB_CLIENT_ID: ${DP_GITHUB_CLIENT_ID:-}
+      DP_GITHUB_CLIENT_SECRET: ${DP_GITHUB_CLIENT_SECRET:-}
+      DP_GITHUB_OAUTH_CALLBACK_URL: ${DP_GITHUB_OAUTH_CALLBACK_URL:-}
+      DP_GOOGLE_CLIENT_ID: ${DP_GOOGLE_CLIENT_ID:-}
+      DP_GOOGLE_CLIENT_SECRET: ${DP_GOOGLE_CLIENT_SECRET:-}
+      DP_GOOGLE_OAUTH_CALLBACK_URL: ${DP_GOOGLE_OAUTH_CALLBACK_URL:-}
+      DP_TCP_PORT_RANGE_START: ${DP_TCP_PORT_RANGE_START:-30000}
+      DP_TCP_PORT_RANGE_END: ${DP_TCP_PORT_RANGE_END:-30999}
+      DP_TCP_BIND_IP: ${DP_TCP_BIND_IP:-0.0.0.0}
+      DP_POLAR_ACCESS_TOKEN: ${DP_POLAR_ACCESS_TOKEN:-}
+      DP_POLAR_PRODUCT_ID: ${DP_POLAR_PRODUCT_ID:-}
+      DP_POLAR_HOBBY_PRODUCT_ID: ${DP_POLAR_HOBBY_PRODUCT_ID:-}
+      DP_POLAR_WEBHOOK_SECRET: ${DP_POLAR_WEBHOOK_SECRET:-}
+      DP_POLAR_SERVER: ${DP_POLAR_SERVER:-https://api.polar.sh}
+      DP_POLAR_SUCCESS_URL: "${DP_POLAR_SUCCESS_URL:-http://localhost:3000/billing?checkout_id={CHECKOUT_ID}}"
+      DP_POLAR_PORTAL_RETURN_URL: ${DP_POLAR_PORTAL_RETURN_URL:-http://localhost:3000/billing}
+      DP_POLAR_TRIAL_DAYS: ${DP_POLAR_TRIAL_DAYS:-7}
+      DP_POLAR_PRICE_MINOR: ${DP_POLAR_PRICE_MINOR:-199900}
+      DP_POLAR_HOBBY_PRICE_MINOR: ${DP_POLAR_HOBBY_PRICE_MINOR:-49900}
+      DP_POLAR_CURRENCY: ${DP_POLAR_CURRENCY:-inr}
+      DP_SMTP_HOST: ${DP_SMTP_HOST:-}
+      DP_SMTP_PORT: ${DP_SMTP_PORT:-587}
+      DP_SMTP_USERNAME: ${DP_SMTP_USERNAME:-}
+      DP_SMTP_PASSWORD: ${DP_SMTP_PASSWORD:-}
+      DP_SMTP_AUTH: ${DP_SMTP_AUTH:-true}
+      DP_SMTP_STARTTLS: ${DP_SMTP_STARTTLS:-true}
+      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.dev}
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [control, apps, probe]
+
+  worker:
+    image: dp/platform:dev
+    environment:
+      DP_DB_URL: jdbc:postgresql://postgres:5432/dp
+      DP_DB_USER: dp
+      DP_DB_PASSWORD: ${DP_DB_PASSWORD:-dp}
+      DP_API_TOKEN: ${DP_API_TOKEN:-dev-token}
+      DP_DATA_DIR: /data
+      DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
+      DP_INGRESS_IP: ${DP_INGRESS_IP:-}
+      DP_DOCKER_NETWORK: dp-apps
+      DP_PROBE_NETWORK: dp-probe
+      DP_WORKER_ENABLED: "true"
+      DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
+      DP_SECRET_KEY: ${DP_SECRET_KEY:-}
+      DP_TRAEFIK_ENTRYPOINT: ${DP_TRAEFIK_ENTRYPOINT:-web}
+      DP_TRAEFIK_TLS: ${DP_TRAEFIK_TLS:-false}
+      DP_TRAEFIK_CERT_RESOLVER: ${DP_TRAEFIK_CERT_RESOLVER:-le}
+      DP_AUTO_DEPLOY_POLL_SECONDS: ${DP_AUTO_DEPLOY_POLL_SECONDS:-60}
+      DP_TCP_PORT_RANGE_START: ${DP_TCP_PORT_RANGE_START:-30000}
+      DP_TCP_PORT_RANGE_END: ${DP_TCP_PORT_RANGE_END:-30999}
+      DP_TCP_BIND_IP: ${DP_TCP_BIND_IP:-0.0.0.0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+    networks: [control, apps, probe]
+
+  web:
+    build: ./web
+    image: dp/web:dev
+    ports:
+      - "127.0.0.1:3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      api:
+        condition: service_started
+    networks: [control]
+
+volumes:
+  pgdata:
+
+networks:
+  control:
+  apps:
+    name: dp-apps
+  probe:
+    name: dp-probe

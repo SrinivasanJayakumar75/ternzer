@@ -1,0 +1,377 @@
+package dev.dp.platform.runtime;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.dp.platform.common.Shell;
+import dev.dp.platform.common.Slug;
+import dev.dp.platform.config.DpProperties;
+import dev.dp.platform.deployments.Deployment;
+import dev.dp.platform.networking.Domain;
+import dev.dp.platform.services.ServiceEntity;
+import dev.dp.platform.services.Volume;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Docker CLI implementation. We shell out instead of using the Docker SDK so the
+ * platform has zero native dependencies and the exact same behaviour everywhere.
+ */
+@Component
+public class DockerRuntime implements Runtime {
+
+    private static final Logger log = LoggerFactory.getLogger(DockerRuntime.class);
+
+    /** First boot of a database (initdb / mysqld --initialize) can exceed the normal HTTP grace. */
+    private static final long DATABASE_STARTUP_GRACE_SECONDS = 180;
+    private static final long WORKER_STARTUP_CHECK_SECONDS = 5;
+
+    private final DpProperties props;
+    private final ObjectMapper json;
+    private final HttpClient http = HttpClient.newBuilder()
+            .proxy(HttpClient.Builder.NO_PROXY)
+            // Health checks must speak plain HTTP/1.1: the JDK client otherwise attempts an
+            // h2c upgrade on cleartext, and Node servers (Next.js) drop the connection.
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(3))
+            .build();
+
+    public DockerRuntime(DpProperties props, ObjectMapper json) {
+        this.props = props;
+        this.json = json;
+    }
+
+    @Override
+    public void ensureNetworks() {
+        ensureNetwork(props.dockerNetwork());
+        ensureNetwork(props.probeNetwork());
+        try {
+            Files.createDirectories(Path.of(props.dataDir(), "traefik", "dynamic"));
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot create traefik dynamic dir", e);
+        }
+    }
+
+    /** Pull with a generous timeout so the (shorter) `docker run` timeout never gates a registry download. */
+    @Override
+    public void ensureImage(String image) {
+        if (image == null || image.isBlank()) return;
+        if (Shell.run("docker", "image", "inspect", image).ok()) return;
+        log.info("pulling image {}", image);
+        Shell.Result r = Shell.run(Duration.ofMinutes(10), "docker", "pull", image);
+        if (!r.ok()) {
+            throw new IllegalStateException("cannot pull image " + image + ": " + r.output());
+        }
+    }
+
+    private void ensureNetwork(String name) {        if (!Shell.run("docker", "network", "inspect", name).ok()) {
+            Shell.Result r = Shell.run("docker", "network", "create", name);
+            if (!r.ok() && !r.output().contains("already exists")) {
+                throw new IllegalStateException("cannot create network " + name + ": " + r.output());
+            }
+        }
+    }
+
+    @Override
+    public String create(ServiceEntity service, Deployment deployment, Map<String, String> env,
+                         List<Volume> volumes, List<Domain> domains, String image, int port) {
+        ensureNetworks();
+        ensureImage(image);
+        String name = containerName(service, deployment);
+        String router = routerName(service, deployment);
+        List<String> hostnames = domains.stream().map(Domain::hostname).toList();
+
+        List<String> cmd = new ArrayList<>(List.of(
+                "docker", "run", "-d",
+                "--name", name,
+                "--network", props.probeNetwork(),
+                "--network-alias", service.internalHost(),
+                "--restart", "no",
+                "--memory", service.memoryMb() + "m",
+                "--cpus", String.valueOf(Math.max(0.1, service.cpuLimit())),
+                "--label", "dp.service=" + service.id(),
+                "--label", "dp.deployment=" + deployment.id(),
+                "--label", "dp.seq=" + deployment.seq()));
+
+        if (!service.isWorker() && service.publicPort() != null) {
+            // Keep the mapping TCP-only; Docker would otherwise publish both TCP and UDP.
+            cmd.add("-p");
+            cmd.add(props.tcpBindIp() + ":" + service.publicPort() + ":" + port + "/tcp");
+        }
+
+        if (service.hasHttpRoute() && !hostnames.isEmpty()) {
+            Traefik.labels(router, hostnames, port, props.dockerNetwork(), props.traefikEntrypoint())
+                    .forEach((k, v) -> {
+                        cmd.add("--label");
+                        cmd.add(k + "=" + v);
+                    });
+        }
+
+        env.forEach((k, v) -> {
+            cmd.add("-e");
+            cmd.add(k + "=" + v);
+        });
+
+        for (Volume v : volumes) {
+            cmd.add("-v");
+            cmd.add(volumeName(service, v) + ":" + v.mountPath());
+        }
+
+        cmd.add(image);
+        if (service.startCommand() != null && !service.startCommand().isBlank()) {
+            cmd.addAll(List.of(service.startCommand().trim().split("\\s+")));
+        }
+
+        log.info("starting container for service {} deployment #{}", service.name(), deployment.seq());
+        Shell.Result result = Shell.run(Duration.ofMinutes(3), cmd.toArray(String[]::new));
+        if (!result.ok()) {
+            throw new IllegalStateException("docker run failed: " + result.output());
+        }
+        return lastLine(result.output());
+    }
+
+    @Override
+    public void awaitHealthy(ServiceEntity service, String containerId, int port) {
+        if (service.isWorker()) {
+            awaitWorkerRunning(service, containerId);
+            return;
+        }
+        if (service.isDatabase()) {
+            awaitTcpHealthy(service, containerId, port);
+            return;
+        }
+        String ip = ip(containerId);
+        String path = service.healthcheckPath() == null ? "/" : service.healthcheckPath();
+        if (!path.startsWith("/")) path = "/" + path;
+        URI uri = URI.create("http://" + ip + ":" + port + path);
+        long deadline = System.nanoTime() + Duration.ofSeconds(props.startupGraceSeconds()).toNanos();
+
+        while (System.nanoTime() < deadline) {
+            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+            if (!"true".equals(running)) {
+                throw new IllegalStateException("container exited before becoming healthy:\n"
+                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+            }
+            try {
+                HttpRequest req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2)).GET().build();
+                HttpResponse<Void> resp = http.send(req, HttpResponse.BodyHandlers.discarding());
+                if (resp.statusCode() < 500) {
+                    log.info("service {} healthy at {} (status {})", service.name(), uri, resp.statusCode());
+                    return;
+                }
+            } catch (Exception ignored) {
+                // not up yet
+            }
+            sleep(1000);
+        }
+        throw new IllegalStateException(
+                "health check did not pass within " + props.startupGraceSeconds() + "s at " + uri
+                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+    }
+
+    /** Workers have no listener: success means the process is still running after a short startup window. */
+    private void awaitWorkerRunning(ServiceEntity service, String containerId) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(WORKER_STARTUP_CHECK_SECONDS).toNanos();
+        while (System.nanoTime() < deadline) {
+            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+            if (!"true".equals(running)) {
+                throw new IllegalStateException("worker exited during startup:\n"
+                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+            }
+            sleep(500);
+        }
+        log.info("service {} worker is running", service.name());
+    }
+
+    /** Databases are ready when their TCP listener accepts connections, not on HTTP. */
+    private void awaitTcpHealthy(ServiceEntity service, String containerId, int port) {
+        String ip = ip(containerId);
+        long grace = Math.max(props.startupGraceSeconds(), DATABASE_STARTUP_GRACE_SECONDS);
+        long deadline = System.nanoTime() + Duration.ofSeconds(grace).toNanos();
+        while (System.nanoTime() < deadline) {
+            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+            if (!"true".equals(running)) {
+                throw new IllegalStateException("container exited before accepting TCP connections:\n"
+                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+            }
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(ip, port), 2000);
+                log.info("service {} database is accepting connections at {}:{}", service.name(), ip, port);
+                return;
+            } catch (IOException ignored) {
+                // not listening yet
+            }
+            sleep(1000);
+        }
+        throw new IllegalStateException(
+                "TCP health check did not pass within " + grace + "s at " + ip + ":" + port
+                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+    }
+
+    @Override
+    public void attach(ServiceEntity service, Deployment deployment, String containerId, List<Domain> domains, int port) {
+        // The alias is what makes the service reachable at a stable hostname on dp-apps,
+        // independent of the per-deployment container name.
+        Shell.Result r = Shell.run("docker", "network", "connect", "--alias", service.internalHost(),
+                props.dockerNetwork(), containerId);
+        if (!r.ok() && !r.output().contains("already exists")) {
+            throw new IllegalStateException("cannot attach container to " + props.dockerNetwork() + ": " + r.output());
+        }
+        if (!service.hasHttpRoute() || domains.isEmpty()) {
+            log.info("service {} has no public HTTP route", service.name());
+            return;
+        }
+        // Route by container name, not IP: names are stable across daemon restarts and
+        // resolved by Docker's embedded DNS on the shared network.
+        publishRoute(deployment.id(), routerName(service, deployment), domains,
+                containerName(service, deployment), port);
+    }
+
+    /** Writes a Traefik file-provider document. Routing is data, not nginx config. */
+    private void publishRoute(java.util.UUID deploymentId, String router, List<Domain> domains, String target, int port) {
+        if (domains == null || domains.isEmpty()) return;
+        try {
+            Path dir = Path.of(props.dataDir(), "traefik", "dynamic");
+            Files.createDirectories(dir);
+            Path tmp = dir.resolve("dp-" + deploymentId + ".tmp");
+            Path targetFile = dir.resolve("dp-" + deploymentId + ".yml");
+            List<String> hosts = domains.stream().map(Domain::hostname).toList();
+            Files.writeString(tmp, RouteConfig.yaml(router, hosts, target, port,
+                    props.traefikEntrypoint(), props.traefikTls(), props.traefikCertResolver()),
+                    StandardCharsets.UTF_8);
+            Files.move(tmp, targetFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            log.info("published route {} -> http://{}:{}", router, target, port);
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot publish route for deployment " + deploymentId, e);
+        }
+    }
+
+    private void deleteRoute(java.util.UUID deploymentId) {
+        try {
+            Files.deleteIfExists(Path.of(props.dataDir(), "traefik", "dynamic", "dp-" + deploymentId + ".yml"));
+        } catch (IOException e) {
+            log.warn("cannot delete route for {}: {}", deploymentId, e.getMessage());
+        }
+    }
+
+    @Override
+    public void stopAndRemove(java.util.UUID deploymentId, String containerId) {
+        if (deploymentId != null) deleteRoute(deploymentId);
+        if (containerId == null || containerId.isBlank()) return;
+        Shell.run("docker", "network", "disconnect", "-f", props.dockerNetwork(), containerId);
+        Shell.run("docker", "stop", "-t", String.valueOf(props.drainSeconds()), containerId);
+        Shell.run("docker", "rm", "-f", containerId);
+    }
+
+    /** Last {@code tail} lines of a container's stdout/stderr, for the runtime logs panel. */
+    public String logs(String container, int tail) {
+        Shell.Result r = Shell.run(Duration.ofSeconds(15), "docker", "logs", "--tail", String.valueOf(tail), container);
+        return r.output() == null ? "" : r.output();
+    }
+
+    @Override
+    public boolean isRunning(String containerId) {
+        if (containerId == null || containerId.isBlank()) return false;
+        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId);
+        return r.ok() && "true".equals(r.output().trim());
+    }
+
+    @Override
+    public void start(String containerId) {
+        Shell.run(Duration.ofSeconds(30), "docker", "start", containerId);
+    }
+
+    @Override
+    public String ip(String containerId) {
+        return inspectIp(containerId, props.probeNetwork());
+    }
+
+    private String inspectIp(String containerId, String preferredNetwork) {
+        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", containerId);
+        if (!r.ok()) throw new IllegalStateException("cannot inspect container: " + r.output());
+        try {
+            Map<String, Map<String, Object>> nets = json.readValue(r.output(),
+                    json.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Map.class));
+            Optional<String> preferred = address(nets.get(preferredNetwork));
+            if (preferred.isPresent()) return preferred.get();
+            return nets.values().stream().map(DockerRuntime::address).flatMap(Optional::stream)
+                    .findFirst().orElseThrow(() -> new IllegalStateException("container has no IP: " + r.output()));
+        } catch (Exception e) {
+            throw new IllegalStateException("cannot parse container networks: " + r.output(), e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Optional<String> address(Map<String, Object> net) {
+        if (net == null) return Optional.empty();
+        Object ip = net.get("IPAddress");
+        return ip == null || String.valueOf(ip).isBlank() ? Optional.empty() : Optional.of(String.valueOf(ip));
+    }
+
+    @Override
+    public int resolvePort(ServiceEntity service, String image) {
+        if (service.port() != null && service.port() > 0) return service.port();
+        String img = image == null ? service.imageRef() : image;
+        if (img != null) {
+            Shell.Result r = Shell.run("docker", "image", "inspect", "-f", "{{json .Config.ExposedPorts}}", img);
+            if (r.ok() && r.output().contains("/tcp")) {
+                try {
+                    Map<String, Object> ports = json.readValue(r.output(),
+                            json.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));
+                    Optional<Integer> p = ports.keySet().stream()
+                            .map(k -> k.replace("/tcp", ""))
+                            .filter(k -> k.matches("\\d+"))
+                            .map(Integer::parseInt)
+                            .findFirst();
+                    if (p.isPresent()) return p.get();
+                } catch (Exception ignored) {
+                    // fall through
+                }
+            }
+        }
+        return 8080;
+    }
+
+    public static String containerName(ServiceEntity s, Deployment d) {
+        return "dp-" + Slug.of(s.name(), 18) + "-" + d.seq() + "-" + Slug.shortId(d.id()).substring(0, 4);
+    }
+
+    public static String routerName(ServiceEntity s, Deployment d) {
+        return "dp-" + Slug.shortId(s.id()).substring(0, 6) + "-" + d.seq();
+    }
+
+    public static String volumeName(ServiceEntity s, Volume v) {
+        return "dp-vol-" + Slug.shortId(s.id()).substring(0, 6) + "-" + Slug.of(v.name(), 24);
+    }
+
+    private static String lastLine(String s) {
+        String[] lines = s.split("\\R");
+        return lines.length == 0 ? s.trim() : lines[lines.length - 1].trim();
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted", e);
+        }
+    }
+}

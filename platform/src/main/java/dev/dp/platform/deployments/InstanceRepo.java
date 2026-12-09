@@ -1,0 +1,71 @@
+package dev.dp.platform.deployments;
+
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+public class InstanceRepo {
+
+    private static final RowMapper<Instance> M = (rs, i) -> new Instance(
+            rs.getObject("id", UUID.class),
+            rs.getObject("deployment_id", UUID.class),
+            rs.getString("container_id"),
+            rs.getString("container_name"),
+            rs.getString("state"),
+            rs.getString("ip"),
+            (Integer) rs.getObject("port"),
+            rs.getInt("restarts"),
+            rs.getTimestamp("created_at").toInstant(),
+            rs.getTimestamp("updated_at").toInstant());
+
+    private final JdbcClient jdbc;
+
+    public InstanceRepo(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Instance create(Instance i) {
+        return jdbc.sql("""
+                        insert into instances (id, deployment_id, container_id, container_name, state, ip, port)
+                        values (:id, :d, :cid, :name, :state, :ip, :port)
+                        returning *
+                        """)
+                .param("id", i.id())
+                .param("d", i.deploymentId())
+                .param("cid", i.containerId())
+                .param("name", i.containerName())
+                .param("state", i.state())
+                .param("ip", i.ip())
+                .param("port", i.port())
+                .query(M).single();
+    }
+
+    public List<Instance> listByDeployment(UUID deploymentId) {
+        return jdbc.sql("select * from instances where deployment_id = :d order by created_at")
+                .param("d", deploymentId).query(M).list();
+    }
+
+    /** Instances belonging to deployments that are currently serving traffic. */
+    public List<Instance> listServing() {
+        return jdbc.sql("""
+                        select i.* from instances i
+                        join deployments d on d.id = i.deployment_id
+                        where d.status = 'ACTIVE' and i.state in ('RUNNING', 'CRASHED')
+                        """)
+                .query(M).list();
+    }
+
+    public void setState(UUID id, String state) {
+        jdbc.sql("update instances set state = :st, updated_at = now() where id = :id")
+                .param("st", state).param("id", id).update();
+    }
+
+    public int bumpRestarts(UUID id) {
+        return jdbc.sql("update instances set restarts = restarts + 1, updated_at = now() where id = :id returning restarts")
+                .param("id", id).query(Integer.class).single();
+    }
+}

@@ -1,0 +1,208 @@
+package dev.dp.platform.builds;
+
+import dev.dp.platform.common.Shell;
+import dev.dp.platform.common.Slug;
+import dev.dp.platform.config.DpProperties;
+import dev.dp.platform.deployments.Deployment;
+import dev.dp.platform.github.GithubService;
+import dev.dp.platform.services.ServiceEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * Clones the repo, resolves a Dockerfile (explicit, detected, or generated from
+ * package.json / pom.xml) and builds an immutable image tagged with the deployment id.
+ */
+@Component
+public class BuildExecutor {
+
+    private static final Logger log = LoggerFactory.getLogger(BuildExecutor.class);
+
+    private final DpProperties props;
+    private final BuildRepo builds;
+
+    public BuildExecutor(DpProperties props, BuildRepo builds) {
+        this.props = props;
+        this.builds = builds;
+    }
+
+    public Path logFile(UUID deploymentId) {
+        return Path.of(props.dataDir(), "logs", deploymentId + ".log");
+    }
+
+    public record BuildResult(String image, String commitSha) {
+    }
+
+    public BuildResult build(ServiceEntity service, Deployment deployment) {
+        Path work = Path.of(props.dataDir(), "builds", deployment.id().toString());
+        Path logPath = logFile(deployment.id());
+        UUID buildId = builds.start(service.id(), deployment.id(), logPath.toString());
+        String image = imageTag(service, deployment);
+        String commitSha = null;
+
+        try {
+            deleteRecursively(work);
+            Files.createDirectories(work);
+            Files.createDirectories(logPath.getParent());
+
+            if (service.isGit()) {
+                String cloneUrl = GithubService.authenticatedCloneUrl(service.repoUrl(), service.repoToken());
+                String shownUrl = GithubService.redactCloneUrl(cloneUrl);
+                List<String> clone = service.branch() == null || service.branch().isBlank()
+                        ? List.of("git", "clone", "--depth", "1", cloneUrl, work.toString())
+                        : List.of("git", "clone", "--depth", "1", "--branch", service.branch(),
+                        cloneUrl, work.toString());
+                List<String> shown = service.branch() == null || service.branch().isBlank()
+                        ? List.of("git", "clone", "--depth", "1", shownUrl, work.toString())
+                        : List.of("git", "clone", "--depth", "1", "--branch", service.branch(),
+                        shownUrl, work.toString());
+                int exit = Shell.stream(null, logPath, Duration.ofMinutes(10), clone, shown);
+                if (exit != 0) throw new IllegalStateException("git clone failed (exit " + exit + ")");
+                commitSha = headCommit(work);
+                // The remote URL contains the private clone token. Remove metadata before
+                // Docker's build context (COPY . .) can capture it in an image layer.
+                deleteRecursively(work.resolve(".git"));
+            }
+
+            Path context = buildContext(service, work);
+            Path dockerfile = resolveDockerfile(service, context);
+            int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()),
+                    List.of("docker", "build", "-t", image, "-f", dockerfile.toString(), context.toString()));
+            if (exit != 0) throw new IllegalStateException("docker build failed (exit " + exit + ")");
+
+            builds.finish(buildId, "SUCCEEDED", image);
+            return new BuildResult(image, commitSha);
+        } catch (RuntimeException e) {
+            builds.finish(buildId, "FAILED", null);
+            throw e;
+        } catch (IOException e) {
+            builds.finish(buildId, "FAILED", null);
+            throw new IllegalStateException("build io error: " + e.getMessage(), e);
+        } finally {
+            // keep the build dir for debugging but never let it grow unbounded
+            try {
+                deleteRecursively(work);
+            } catch (Exception e) {
+                log.warn("could not clean build dir {}: {}", work, e.getMessage());
+            }
+        }
+    }
+
+    private static String headCommit(Path work) {
+        try {
+            Shell.Result r = Shell.run(Duration.ofSeconds(20), "git", "-C", work.toString(), "rev-parse", "HEAD");
+            return r.ok() ? r.output().trim() : null;
+        } catch (RuntimeException e) {
+            log.warn("could not read HEAD commit from {}: {}", work, e.getMessage());
+            return null;
+        }
+    }
+
+    /** Resolves the repository subdirectory used as the Docker build context (monorepo support). */
+    private Path buildContext(ServiceEntity service, Path work) {
+        String root = service.rootDirectory();
+        if (root == null || root.isBlank()) return work;
+        Path context = work.resolve(root).normalize();
+        if (!context.startsWith(work)) throw new IllegalStateException("rootDirectory escapes the repo");
+        if (!Files.isDirectory(context)) {
+            throw new IllegalStateException("root directory not found at " + root);
+        }
+        return context;
+    }
+
+    private Path resolveDockerfile(ServiceEntity service, Path context) {
+        if (service.dockerfilePath() != null && !service.dockerfilePath().isBlank()) {
+            Path p = context.resolve(service.dockerfilePath()).normalize();
+            if (!p.startsWith(context)) throw new IllegalStateException("dockerfilePath escapes the build context");
+            if (Files.exists(p)) return p;
+            throw new IllegalStateException("dockerfile not found at " + service.dockerfilePath());
+        }
+        Path conventional = context.resolve("Dockerfile");
+        if (Files.exists(conventional)) return conventional;
+
+        Path generated = context.resolve(".dp/Dockerfile");
+        try {
+            Files.createDirectories(generated.getParent());
+            if (Files.exists(context.resolve("package.json"))) {
+                Files.writeString(generated, NODE_DOCKERFILE, StandardCharsets.UTF_8);
+            } else if (Files.exists(context.resolve("pom.xml"))) {
+                Files.writeString(generated, MAVEN_DOCKERFILE, StandardCharsets.UTF_8);
+            } else if (Files.exists(context.resolve("requirements.txt"))) {
+                Files.writeString(generated, PYTHON_DOCKERFILE, StandardCharsets.UTF_8);
+            } else {
+                throw new IllegalStateException(
+                        "no Dockerfile found and no known framework detected (package.json, pom.xml, requirements.txt)");
+            }
+            return generated;
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot write generated Dockerfile", e);
+        }
+    }
+
+    public static String imageTag(ServiceEntity service, Deployment deployment) {
+        String prefix = Slug.of(service.name(), 30);
+        return "dp/" + prefix + ":" + deployment.seq() + "-" + Slug.shortId(deployment.id()).substring(0, 6);
+    }
+
+    private static void deleteRecursively(Path dir) {
+        if (!Files.exists(dir)) return;
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // best effort
+                }
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot clean " + dir, e);
+        }
+    }
+
+    private static final String NODE_DOCKERFILE = """
+            FROM node:22-alpine AS build
+            WORKDIR /app
+            COPY package*.json ./
+            RUN npm ci || npm install
+            COPY . .
+            RUN npm run build --if-present
+            ENV NODE_ENV=production
+            EXPOSE 3000
+            CMD ["npm", "start"]
+            """;
+
+    private static final String MAVEN_DOCKERFILE = """
+            FROM maven:3.9-eclipse-temurin-21 AS build
+            WORKDIR /app
+            COPY pom.xml .
+            RUN mvn -q -B dependency:go-offline
+            COPY src ./src
+            RUN mvn -q -B -DskipTests package
+            FROM eclipse-temurin:21-jre
+            WORKDIR /app
+            COPY --from=build /app/target/*.jar app.jar
+            EXPOSE 8080
+            ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+            """;
+
+    private static final String PYTHON_DOCKERFILE = """
+            FROM python:3.12-slim
+            WORKDIR /app
+            COPY requirements.txt .
+            RUN pip install --no-cache-dir -r requirements.txt
+            COPY . .
+            EXPOSE 8000
+            CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+            """;
+}
+

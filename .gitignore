@@ -1,0 +1,15 @@
+data/
+backups/
+target/
+*.jar
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+node_modules/
+dist/
+.env
+
+# Local agent/tooling runtime files
+.github/modernize/

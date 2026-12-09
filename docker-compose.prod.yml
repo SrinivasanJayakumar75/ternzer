@@ -1,0 +1,147 @@
+# Production overlay for a single-host Ternzer install.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Requires: DP_CONSOLE_HOST, DP_APPS_DOMAIN, DP_INGRESS_IP, DP_ACME_EMAIL,
+#           DP_DB_PASSWORD, DP_API_TOKEN, DP_SECRET_KEY, DP_DASHBOARD_URL,
+#           and the DP_POLAR_* credentials. DP_GITHUB_CLIENT_ID/SECRET and
+#           DP_GOOGLE_CLIENT_ID/SECRET are optional and enable social login;
+#           GitHub also enables the repository picker.
+#
+# Traefik terminates TLS with Let's Encrypt, redirects HTTP to HTTPS, and routes the
+# dashboard + customer apps on :443. Only 80/443 are public; API, web and the Traefik
+# dashboard stay bound to loopback from the base compose file.
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${DP_DB_PASSWORD:?set DP_DB_PASSWORD in .env}
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  traefik:
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=dp-apps
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.web.http.redirections.entrypoint.permanent=true
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${DP_ACME_EMAIL:?set DP_ACME_EMAIL in .env}
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --log.level=INFO
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./data/traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./data/traefik/acme:/acme
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  api:
+    environment:
+      DP_DB_PASSWORD: ${DP_DB_PASSWORD:?set DP_DB_PASSWORD in .env}
+      DP_API_TOKEN: ${DP_API_TOKEN:?set DP_API_TOKEN in .env}
+      DP_SECRET_KEY: ${DP_SECRET_KEY:?set DP_SECRET_KEY in .env}
+      DP_ENV: production
+      DP_DASHBOARD_URL: ${DP_DASHBOARD_URL:?set DP_DASHBOARD_URL in .env}
+      DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:?set DP_APPS_DOMAIN in .env}
+      DP_INGRESS_IP: ${DP_INGRESS_IP:?set DP_INGRESS_IP in .env}
+      DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
+      DP_COOKIE_SECURE: "true"
+      DP_DEMO_SEED: "false"
+      DP_SIGNUP_ENABLED: ${DP_SIGNUP_ENABLED:-false}
+      DP_WORKER_ENABLED: "false"
+      DP_TCP_BIND_IP: ${DP_TCP_BIND_IP:-127.0.0.1}
+      DP_TRAEFIK_ENTRYPOINT: websecure
+      DP_TRAEFIK_TLS: "true"
+      DP_TRAEFIK_CERT_RESOLVER: le
+      DP_POLAR_SUCCESS_URL: https://${DP_CONSOLE_HOST:?set DP_CONSOLE_HOST in .env}/billing?checkout_id={CHECKOUT_ID}
+      DP_POLAR_PORTAL_RETURN_URL: https://${DP_CONSOLE_HOST:?set DP_CONSOLE_HOST in .env}/billing
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  worker:
+    environment:
+      DP_DB_PASSWORD: ${DP_DB_PASSWORD:?set DP_DB_PASSWORD in .env}
+      DP_SECRET_KEY: ${DP_SECRET_KEY:?set DP_SECRET_KEY in .env}
+      DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:?set DP_APPS_DOMAIN in .env}
+      DP_INGRESS_IP: ${DP_INGRESS_IP:?set DP_INGRESS_IP in .env}
+      DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
+      DP_WORKER_ENABLED: "true"
+      DP_TCP_BIND_IP: ${DP_TCP_BIND_IP:-127.0.0.1}
+      DP_TRAEFIK_ENTRYPOINT: websecure
+      DP_TRAEFIK_TLS: "true"
+      DP_TRAEFIK_CERT_RESOLVER: le
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  web:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dp-apps
+      traefik.http.routers.ternzer-console.rule: Host(`${DP_CONSOLE_HOST:?set DP_CONSOLE_HOST in .env}`)
+      traefik.http.routers.ternzer-console.entrypoints: websecure
+      traefik.http.routers.ternzer-console.tls.certresolver: le
+      traefik.http.services.ternzer-console.loadbalancer.server.port: "80"
+    restart: always
+    networks: [control, apps]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Daily logical backups on the host. Copy ./backups off the host as well.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DP_DB_PASSWORD:?set DP_DB_PASSWORD in .env}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        mkdir -p /backups
+        while true; do
+          pg_dump --clean --if-exists -h postgres -U dp -d dp > "/backups/ternzer-`date +%Y%m%d-%H%M%S`.sql"
+          gzip /backups/ternzer-*.sql
+          find /backups -type f -name 'ternzer-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks: [control]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

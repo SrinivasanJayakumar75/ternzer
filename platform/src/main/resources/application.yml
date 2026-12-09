@@ -1,0 +1,104 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: dp-platform
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DP_DB_URL:jdbc:postgresql://localhost:5432/dp}
+    username: ${DP_DB_USER:dp}
+    password: ${DP_DB_PASSWORD:dp}
+    hikari:
+      maximum-pool-size: 10
+  mail:
+    host: ${DP_SMTP_HOST:}
+    port: ${DP_SMTP_PORT:587}
+    username: ${DP_SMTP_USERNAME:}
+    password: ${DP_SMTP_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: ${DP_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${DP_SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  flyway:
+    enabled: true
+  mvc:
+    async:
+      request-timeout: 0
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+dp:
+  api-token: ${DP_API_TOKEN:dev-token}
+  apps-domain: ${DP_APPS_DOMAIN:apps.localhost}
+  data-dir: ${DP_DATA_DIR:./data}
+  docker-network: ${DP_DOCKER_NETWORK:dp-apps}
+  probe-network: ${DP_PROBE_NETWORK:dp-probe}
+  image-prefix: ${DP_IMAGE_PREFIX:dp}
+  drain-seconds: ${DP_DRAIN_SECONDS:5}
+  startup-grace-seconds: ${DP_STARTUP_GRACE_SECONDS:120}
+  max-restarts: ${DP_MAX_RESTARTS:5}
+  build-timeout-minutes: ${DP_BUILD_TIMEOUT_MINUTES:20}
+  worker-enabled: ${DP_WORKER_ENABLED:true}
+  dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
+  ingress-ip: ${DP_INGRESS_IP:}
+  cookie-secure: ${DP_COOKIE_SECURE:false}
+  demo-seed: ${DP_DEMO_SEED:true}
+  signup-enabled: ${DP_SIGNUP_ENABLED:true}
+  bootstrap-email: ${DP_BOOTSTRAP_EMAIL:}
+  bootstrap-password: ${DP_BOOTSTRAP_PASSWORD:}
+  secret-key: ${DP_SECRET_KEY:}
+  traefik-entrypoint: ${DP_TRAEFIK_ENTRYPOINT:web}
+  traefik-tls: ${DP_TRAEFIK_TLS:false}
+  traefik-cert-resolver: ${DP_TRAEFIK_CERT_RESOLVER:le}
+  environment: ${DP_ENV:development}
+  auth-max-attempts: ${DP_AUTH_MAX_ATTEMPTS:10}
+  auth-window-minutes: ${DP_AUTH_WINDOW_MINUTES:15}
+  auto-deploy-poll-seconds: ${DP_AUTO_DEPLOY_POLL_SECONDS:60}
+  tcp-port-range-start: ${DP_TCP_PORT_RANGE_START:30000}
+  tcp-port-range-end: ${DP_TCP_PORT_RANGE_END:30999}
+  tcp-bind-ip: ${DP_TCP_BIND_IP:0.0.0.0}
+  github-client-id: ${DP_GITHUB_CLIENT_ID:}
+  github-client-secret: ${DP_GITHUB_CLIENT_SECRET:}
+  github-oauth-callback-url: ${DP_GITHUB_OAUTH_CALLBACK_URL:}
+  google-client-id: ${DP_GOOGLE_CLIENT_ID:}
+  google-client-secret: ${DP_GOOGLE_CLIENT_SECRET:}
+  google-oauth-callback-url: ${DP_GOOGLE_OAUTH_CALLBACK_URL:}
+  polar:
+    access-token: ${DP_POLAR_ACCESS_TOKEN:}
+    product-id: ${DP_POLAR_PRODUCT_ID:}
+    webhook-secret: ${DP_POLAR_WEBHOOK_SECRET:}
+    server: ${DP_POLAR_SERVER:https://api.polar.sh}
+    success-url: ${DP_POLAR_SUCCESS_URL:http://localhost:3000/billing?checkout_id={CHECKOUT_ID}}
+    portal-return-url: ${DP_POLAR_PORTAL_RETURN_URL:http://localhost:3000/billing}
+    trial-days: ${DP_POLAR_TRIAL_DAYS:7}
+    price-minor: ${DP_POLAR_PRICE_MINOR:199900}
+    currency: ${DP_POLAR_CURRENCY:inr}
+    hobby-product-id: ${DP_POLAR_HOBBY_PRODUCT_ID:}
+    hobby-price-minor: ${DP_POLAR_HOBBY_PRICE_MINOR:49900}
+
+logging:
+  level:
+    dev.dp: INFO
+    org.springframework.jdbc.core: WARN
+
