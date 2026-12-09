@@ -10,6 +10,11 @@ target/
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
+!.env.production.example
+__pycache__/
+*.pyc
 
 # Local agent/tooling runtime files
 .github/modernize/

@@ -410,13 +410,22 @@ service is created or resized; the per-service cap prevents one container from c
 whole workspace. Polar is the merchant of record. Custom plans for dedicated capacity or
 invoice billing are handled by contact, not self-serve checkout.
 
-1. In Polar, create two **recurring monthly** products: Hobby at ₹399 and Pro at ₹1,799.
-   Checkout overrides the catalog amount with the values above and adds the trial.
-2. Create an organization access token and copy both product IDs.
-3. Add a webhook endpoint pointing at `https://<your-host>/api/v1/hooks/polar`, subscribe to
-   `subscription.*` and `customer.state_changed`, and use API version `2026-10`.
-4. Set `DP_POLAR_ACCESS_TOKEN`, `DP_POLAR_PRODUCT_ID`, `DP_POLAR_HOBBY_PRODUCT_ID`, and
-   `DP_POLAR_WEBHOOK_SECRET` (see `.env.example`), then restart `api`.
+1. Create an organization access token in Polar with product and webhook write scopes.
+2. Put it in `.env` as `DP_POLAR_ACCESS_TOKEN`, then run:
+   ```bash
+   python3 scripts/polar-setup.py
+   ```
+   The script creates or updates the Hobby (₹399) and Pro (₹1,799) recurring products,
+   creates or updates the webhook at `https://<DP_CONSOLE_HOST>/api/v1/hooks/polar`, and
+   writes the product IDs and webhook secret back into `.env`.
+3. Restart `api` and `worker` so they pick up the new values:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml restart api worker
+   ```
+
+Manual setup is the same: create two recurring monthly products, add a webhook for
+`subscription.*` and `customer.state_changed` at API version `2026-10`, and set
+`DP_POLAR_PRODUCT_ID`, `DP_POLAR_HOBBY_PRODUCT_ID`, and `DP_POLAR_WEBHOOK_SECRET`.
 
 The backend creates checkout sessions with `external_customer_id = team id`, copies
 `team_id` and the chosen `plan` into subscription metadata, and verifies Standard Webhooks
