@@ -123,15 +123,15 @@ export function MarketingFooter() {
             <h4>Account</h4>
             {me ? (
               <>
-                <Link to="/app">Dashboard</Link>
-                <Link to="/billing">Billing</Link>
-                <Link to="/team/members">Team</Link>
+                <ConsoleLink to="/app">Dashboard</ConsoleLink>
+                <ConsoleLink to="/billing">Billing</ConsoleLink>
+                <ConsoleLink to="/team/members">Team</ConsoleLink>
               </>
             ) : (
               <>
-                <Link to="/login">Sign in</Link>
-                <Link to="/register">Create account</Link>
-                <Link to="/register?plan=hobby">Start free trial</Link>
+                <ConsoleLink to="/login">Sign in</ConsoleLink>
+                <ConsoleLink to="/register">Create account</ConsoleLink>
+                <ConsoleLink to="/register?plan=hobby">Start free trial</ConsoleLink>
               </>
             )}
           </div>
