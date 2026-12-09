@@ -37,16 +37,18 @@ USER_AGENT = "Ternzer-Polar-Setup/1.0"
 PLANS = (
     {
         "plan": "hobby",
-        "name": "Hobby",
+        "name": "Ternzer Hobby",
         "amount": 39_900,
+        "fallback_amount": 400,
         "id_key": "DP_POLAR_HOBBY_PRODUCT_ID",
         "price_key": "DP_POLAR_HOBBY_PRICE_MINOR",
         "description": "For side projects and small apps that still need real deploys.",
     },
     {
         "plan": "pro",
-        "name": "Pro",
+        "name": "Ternzer Pro",
         "amount": 179_900,
+        "fallback_amount": 1_900,
         "id_key": "DP_POLAR_PRODUCT_ID",
         "price_key": "DP_POLAR_PRICE_MINOR",
         "description": "For teams shipping production apps, databases, and services every day.",
@@ -177,17 +179,28 @@ def list_all(
 
 
 def product_payload(plan: dict[str, Any], currency: str, create: bool) -> dict[str, Any]:
+    prices = [
+        {
+            "amount_type": "fixed",
+            "price_amount": plan["amount"],
+            "price_currency": currency,
+        }
+    ]
+    # Polar requires the organization's default presentment currency to be
+    # present on every product. This organization defaults to USD.
+    if currency != "usd" and plan.get("fallback_amount"):
+        prices.append(
+            {
+                "amount_type": "fixed",
+                "price_amount": plan["fallback_amount"],
+                "price_currency": "usd",
+            }
+        )
     payload: dict[str, Any] = {
         "name": plan["name"],
         "description": plan["description"],
         "visibility": "public",
-        "prices": [
-            {
-                "amount_type": "fixed",
-                "price_amount": plan["amount"],
-                "price_currency": currency,
-            }
-        ],
+        "prices": prices,
         "metadata": {"ternzer_plan": plan["plan"]},
     }
     if create:
@@ -254,7 +267,7 @@ def ensure_product(
 
 
 def ensure_webhook(
-    url: str, token: str, base: str
+    url: str, token: str, base: str, enabled: bool
 ) -> str:
     endpoints = list_all("/v1/webhooks/endpoints", token, base)
     existing = next((item for item in endpoints if item.get("url") == url), None)
@@ -264,7 +277,7 @@ def ensure_webhook(
         "api_version": API_VERSION,
         "format": "raw",
         "events": WEBHOOK_EVENTS,
-        "enabled": True,
+        "enabled": enabled,
     }
     if existing:
         endpoint = api(
@@ -274,10 +287,10 @@ def ensure_webhook(
             base,
             body=payload,
         )
-        print(f"Webhook: updated endpoint {endpoint['id']}")
+        print(f"Webhook: updated endpoint {endpoint['id']} (enabled={enabled})")
     else:
         endpoint = api("POST", "/v1/webhooks/endpoints", token, base, body=payload)
-        print(f"Webhook: created endpoint {endpoint['id']}")
+        print(f"Webhook: created endpoint {endpoint['id']} (enabled={enabled})")
 
     secret = endpoint.get("secret") or ""
     if not secret:
@@ -311,6 +324,9 @@ def main() -> None:
             raise SystemExit("Set DP_CONSOLE_HOST or DP_POLAR_WEBHOOK_URL in .env")
         webhook_url = f"https://{console_host}/api/v1/hooks/polar"
 
+    enabled_value = values.get("DP_POLAR_WEBHOOK_ENABLED", "true").strip().lower()
+    webhook_enabled = enabled_value not in {"false", "0", "no", "off"}
+
     print(f"Polar server: {base}")
     if "sandbox" in base:
         print("WARNING: using the Polar sandbox; products and webhooks are not live.")
@@ -326,9 +342,10 @@ def main() -> None:
         updates[plan["id_key"]] = product_id
         updates[plan["price_key"]] = str(plan["amount"])
 
-    secret = ensure_webhook(webhook_url, token, base)
+    secret = ensure_webhook(webhook_url, token, base, webhook_enabled)
     updates["DP_POLAR_WEBHOOK_SECRET"] = secret
     updates["DP_POLAR_WEBHOOK_URL"] = webhook_url
+    updates["DP_POLAR_WEBHOOK_ENABLED"] = "true" if webhook_enabled else "false"
 
     write_env(env_path, updates)
 
