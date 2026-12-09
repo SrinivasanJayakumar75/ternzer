@@ -212,11 +212,11 @@ subscriptions; `free` otherwise. Fixed caps are enforced server-side:
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |
 
 Checkout sends `external_customer_id = <team id>`, `metadata.team_id`, `metadata.plan`, the
-account email, `trial_interval=day` / `trial_interval_count=DP_POLAR_TRIAL_DAYS`, and an
-ad-hoc fixed price (`DP_POLAR_PRICE_MINOR` for Pro or `DP_POLAR_HOBBY_PRICE_MINOR` for
-Hobby) in `DP_POLAR_CURRENCY`. Both Polar products must be recurring monthly products; the
-ad-hoc price makes the charged amount match the plan regardless of catalog price. The
-selected product ID is stored by Polar, and the webhook falls back to it when metadata is
+account email, and `trial_interval=day` / `trial_interval_count=DP_POLAR_TRIAL_DAYS`. It uses
+the prices configured on the Polar product catalogue, including the organization's default
+presentment currency, rather than an ad-hoc price override. Both Polar products must be
+recurring monthly products with the expected INR prices (and any required fallback currency).
+The selected product ID is stored by Polar, and the webhook falls back to it when metadata is
 missing.
 
 Webhook verification follows Standard Webhooks: sign

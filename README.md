@@ -391,8 +391,8 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_POLAR_SUCCESS_URL` | `http://localhost:3000/billing?checkout_id={CHECKOUT_ID}` | Checkout return URL |
 | `DP_POLAR_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Back link in the Polar portal |
 | `DP_POLAR_TRIAL_DAYS` | `7` | Trial length sent on checkout |
-| `DP_POLAR_PRICE_MINOR` | `179900` | Pro price in minor units (paise); ₹1,799 |
-| `DP_POLAR_HOBBY_PRICE_MINOR` | `39900` | Hobby price in minor units (paise); ₹399 |
+| `DP_POLAR_PRICE_MINOR` | `179900` | Pro reference price in minor units; checkout uses the Polar product catalogue |
+| `DP_POLAR_HOBBY_PRICE_MINOR` | `39900` | Hobby reference price in minor units; checkout uses the Polar product catalogue |
 | `DP_POLAR_CURRENCY` | `inr` | Presentment currency |
 
 ## Plans and billing (Polar)
@@ -417,7 +417,8 @@ invoice billing are handled by contact, not self-serve checkout.
    ```
    The script creates or updates the Hobby (₹399) and Pro (₹1,799) recurring products,
    creates or updates the webhook at `https://<DP_CONSOLE_HOST>/api/v1/hooks/polar`, and
-   writes the product IDs and webhook secret back into `.env`.
+   writes the product IDs and webhook secret back into `.env`. Checkout uses the product
+   catalogue prices so Polar can include its required default-currency fallback.
 3. Restart `api` and `worker` so they pick up the new values:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml restart api worker

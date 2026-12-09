@@ -58,15 +58,9 @@ public class PolarClient {
         if (polar.currency() != null && !polar.currency().isBlank()) {
             body.put("currency", polar.currency().toLowerCase());
         }
-        long priceMinor = polar.priceMinorFor(planId);
-        if (priceMinor > 0) {
-            Map<String, Object> price = new LinkedHashMap<>();
-            price.put("amount_type", "fixed");
-            price.put("price_amount", priceMinor);
-            price.put("price_currency", polar.currency() == null
-                    ? "inr" : polar.currency().toLowerCase());
-            body.put("prices", Map.of(productId, List.of(price)));
-        }
+        // Use the product catalogue prices. Polar requires the organization's
+        // default presentment currency in any ad-hoc price override, and the
+        // products already carry INR plus the USD fallback configured in Polar.
         if (polar.trialDays() > 0) {
             body.put("allow_trial", true);
             body.put("trial_interval", "day");
