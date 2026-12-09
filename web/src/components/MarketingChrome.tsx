@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../App';
+import { LogoMark } from './LogoMark';
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -36,7 +37,7 @@ export function MarketingNav() {
     <header className="mk-nav-wrap">
       <div className="mk-nav">
         <Link to="/" className="mk-brand" aria-label="Ternzer home">
-          <span className="mk-mark">T</span>
+          <LogoMark className="mk-mark" />
           <span className="mk-brand-text">Ternzer</span>
         </Link>
 
@@ -90,7 +91,7 @@ export function MarketingFooter() {
       <div className="mk-footer-top">
         <div className="mk-footer-brand">
           <Link to="/" className="mk-brand">
-            <span className="mk-mark">T</span>
+            <LogoMark className="mk-mark" />
             <span className="mk-brand-text">Ternzer</span>
           </Link>
           <p>Deploy anything. Keep control of everything.</p>

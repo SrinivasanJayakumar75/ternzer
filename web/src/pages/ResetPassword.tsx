@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errMsg } from '../api';
+import { LogoMark } from '../components/LogoMark';
 
 export default function ResetPassword() {
   const [search] = useSearchParams();
@@ -33,7 +34,7 @@ export default function ResetPassword() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="brand-mark">T</div>
+          <LogoMark className="brand-mark" />
           <div className="brand-name">Ternzer</div>
         </div>
         <h1 className="auth-title">Choose a new password</h1>

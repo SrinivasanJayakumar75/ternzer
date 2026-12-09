@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
+import { CustomPlanCard } from '../components/CustomPlanCard';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
 import '../marketing.css';
 
@@ -101,7 +102,7 @@ export default function Pricing() {
         </section>
 
         <section className="mk-section mk-pricing-page">
-          <div className="mk-pricing-grid mk-pricing-grid-three">
+          <div className="mk-pricing-grid mk-pricing-grid-four">
             <article className="mk-plan mk-plan-free">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Free</span>
@@ -128,7 +129,7 @@ export default function Pricing() {
                 <span className="mk-plan-badge">7 days free</span>
               </div>
               <div className="mk-plan-price">
-                ₹499 <span>/ month</span>
+                ₹399 <span>/ month</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -152,7 +153,7 @@ export default function Pricing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                ₹1,999 <span>/ month</span>
+                ₹1,799 <span>/ month</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -168,6 +169,8 @@ export default function Pricing() {
               </Link>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
+
+            <CustomPlanCard />
           </div>
         </section>
 
@@ -202,6 +205,11 @@ export default function Pricing() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mk-pricing-more">
+            <a href="mailto:hello@ternzer.dev?subject=Ternzer%20Custom%20plan">
+              Need more than Pro? Talk to us about a custom plan <span>→</span>
+            </a>
           </div>
         </section>
 

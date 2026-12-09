@@ -54,9 +54,10 @@ export default function Terms() {
           body: (
             <>
               <p>
-                Ternzer offers a Free plan and paid Hobby and Pro plans. Paid plans include a 7-day
-                trial unless stated otherwise. At the end of the trial, the selected plan renews
-                monthly at the listed price unless you cancel before renewal.
+                Ternzer offers a Free plan, paid Hobby and Pro plans, and custom arrangements for
+                dedicated capacity. Self-serve paid plans include a 7-day trial unless stated
+                otherwise. At the end of the trial, the selected plan renews monthly at the listed
+                price unless you cancel before renewal.
               </p>
               <ul>
                 <li>Prices are shown in INR and may be subject to applicable taxes.</li>

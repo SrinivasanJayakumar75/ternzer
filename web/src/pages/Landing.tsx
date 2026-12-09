@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
+import { CustomPlanCard } from '../components/CustomPlanCard';
 import { Icon } from '../components/Icon';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
 import '../marketing.css';
@@ -389,21 +390,21 @@ export default function Landing() {
         <section className="mk-section mk-pricing-preview" id="pricing">
           <div className="mk-section-head mk-section-head-center">
             <span className="mk-kicker">Simple pricing</span>
-            <h2>Two plans. Seven days free.</h2>
+            <h2>Simple plans. Seven days free.</h2>
             <p>
-              Fixed monthly plans with clear resource caps. Predictable for you, safe for a single
-              host, and easy to leave whenever you want.
+              Fixed monthly plans with clear resource caps, plus a custom option for dedicated
+              capacity. Predictable for you, safe for a single host.
             </p>
           </div>
 
-          <div className="mk-pricing-grid">
+          <div className="mk-pricing-grid mk-pricing-grid-three">
             <article className="mk-plan">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Hobby</span>
                 <span className="mk-plan-badge">7 days free</span>
               </div>
               <div className="mk-plan-price">
-                ₹499 <span>/ month</span>
+                ₹399 <span>/ month</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -427,7 +428,7 @@ export default function Landing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                ₹1,999 <span>/ month</span>
+                ₹1,799 <span>/ month</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -443,6 +444,8 @@ export default function Landing() {
               </Link>
               <div className="mk-plan-note">Billed monthly in INR through Polar. Cancel anytime.</div>
             </article>
+
+            <CustomPlanCard />
           </div>
           <div className="mk-pricing-more">
             <Link to="/pricing">Compare every plan and limit <span>→</span></Link>
@@ -465,7 +468,7 @@ export default function Landing() {
             <details>
               <summary>What happens after the trial?</summary>
               <p>
-                Paid plans start at ₹499/month (Hobby) or ₹1,999/month (Pro), billed through Polar.
+                Paid plans start at ₹399/month (Hobby) or ₹1,799/month (Pro), billed through Polar.
                 You can cancel from the customer portal at any time. Without an active subscription,
                 the workspace falls back to the free plan.
               </p>

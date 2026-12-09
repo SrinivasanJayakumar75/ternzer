@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, errMsg, PublicConfig } from '../api';
+import { LogoMark } from '../components/LogoMark';
 
 export default function Login() {
   const { me, signIn } = useAuth();
@@ -41,7 +42,7 @@ export default function Login() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="brand-mark">T</div>
+          <LogoMark className="brand-mark" />
           <div className="brand-name">Ternzer</div>
         </div>
         <h1 className="auth-title">Welcome back</h1>

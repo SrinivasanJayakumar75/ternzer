@@ -34,14 +34,14 @@ public final class PlanLimits {
             1);
 
     public static final Limits HOBBY = new Limits(
-            "hobby", "Hobby", 49_900L,
+            "hobby", "Hobby", 39_900L,
             10, 10,
             1.0, 2048,
             0.5, 1024,
             3);
 
     public static final Limits PRO = new Limits(
-            "pro", "Pro", 199_900L,
+            "pro", "Pro", 179_900L,
             100, 40,
             4.0, 8192,
             2.0, 4096,

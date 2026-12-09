@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
 import { Icon } from './Icon';
+import { LogoMark } from './LogoMark';
 
 type Toast = { id: number; message: string; kind: 'ok' | 'error' };
 
@@ -105,7 +106,7 @@ export function AppShell() {
         </button>
 
         <Link to="/app" className="aws-brand" aria-label="Ternzer console">
-          <span className="aws-brand-mark">T</span>
+          <LogoMark className="aws-brand-mark" />
           <span className="aws-brand-text">
             Ternzer <em>Console</em>
           </span>

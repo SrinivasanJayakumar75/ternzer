@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#050505"/>
+  <defs>
+    <mask id="ternzer-bolt-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+      <rect width="32" height="32" fill="white"/>
+      <path d="M24.9 5.6 15.4 18.2h5.5l-3.1 8.6 9.3-13.4h-5.9z" fill="black" stroke="black" stroke-width="2.4" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path d="M5.4 6.8h13.9v5.2h-4.6v13.7h-4.6V12H5.4z" fill="#ffffff" mask="url(#ternzer-bolt-cutout)"/>
+  <path d="M24.9 5.6 15.4 18.2h5.5l-3.1 8.6 9.3-13.4h-5.9z" fill="#ffffff"/>
+</svg>

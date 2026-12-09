@@ -1554,6 +1554,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.mk-pricing-grid-four {
+  max-width: 1320px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .mk-plan {
   position: relative;
   display: flex;
@@ -2459,6 +2464,11 @@
    --------------------------------------------------------------- */
 
 @media (max-width: 1080px) {
+  .mk-pricing-grid-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 900px;
+  }
+
   .mk-hero-inner {
     gap: 36px;
   }
@@ -2550,6 +2560,7 @@
   .mk-steps,
   .mk-pricing-grid,
   .mk-pricing-grid-three,
+  .mk-pricing-grid-four,
   .mk-split,
   .mk-included {
     grid-template-columns: 1fr;
@@ -2560,7 +2571,8 @@
     grid-template-columns: 1fr;
   }
 
-  .mk-pricing-grid {
+  .mk-pricing-grid,
+  .mk-pricing-grid-four {
     max-width: 560px;
   }
 
@@ -3496,6 +3508,15 @@
 
 .mk-plan-free {
   background: #f7f7f7;
+}
+
+.mk-plan-custom {
+  border-style: dashed;
+  background: #f7f7f7;
+}
+
+.mk-plan-custom .mk-plan-badge {
+  background: #ffffff;
 }
 
 .mk-plan-pro {

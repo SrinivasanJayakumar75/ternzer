@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errMsg, PublicConfig } from '../api';
+import { LogoMark } from '../components/LogoMark';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -31,7 +32,7 @@ export default function ForgotPassword() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="brand-mark">T</div>
+          <LogoMark className="brand-mark" />
           <div className="brand-name">Ternzer</div>
         </div>
         <h1 className="auth-title">Reset your password</h1>

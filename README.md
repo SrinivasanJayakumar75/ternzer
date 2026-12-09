@@ -29,7 +29,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | Per-team API tokens, revocation, last-used tracking | ✅ |
 | Multi-tenant isolation: every resource is scoped by team | ✅ |
 | Fixed plan caps with workspace CPU/RAM enforcement (Free, Hobby, Pro) | ✅ |
-| Polar billing: Hobby ₹499/month and Pro ₹1,999/month, 7-day free trial | ✅ |
+| Polar billing: Hobby ₹399/month and Pro ₹1,799/month, 7-day free trial | ✅ |
 | Modern light landing page with product preview, pricing, FAQ and trial CTA | ✅ |
 | React dashboard: projects, services, deployments, variables, domains, logs | ✅ |
 | Members, tokens, usage, billing pages | ✅ |
@@ -384,15 +384,15 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_SMTP_AUTH` / `DP_SMTP_STARTTLS` | `true` / `true` | SMTP transport security |
 | `DP_MAIL_FROM` | `no-reply@ternzer.dev` | From address for reset email |
 | `DP_POLAR_ACCESS_TOKEN` | — | Polar organization access token |
-| `DP_POLAR_PRODUCT_ID` | — | ID of the recurring monthly Pro product (₹1,999) |
-| `DP_POLAR_HOBBY_PRODUCT_ID` | — | ID of the recurring monthly Hobby product (₹499) |
+| `DP_POLAR_PRODUCT_ID` | — | ID of the recurring monthly Pro product (₹1,799) |
+| `DP_POLAR_HOBBY_PRODUCT_ID` | — | ID of the recurring monthly Hobby product (₹399) |
 | `DP_POLAR_WEBHOOK_SECRET` | — | Signing secret for `/api/v1/hooks/polar` |
 | `DP_POLAR_SERVER` | `https://api.polar.sh` | Use `https://sandbox-api.polar.sh` to test |
 | `DP_POLAR_SUCCESS_URL` | `http://localhost:3000/billing?checkout_id={CHECKOUT_ID}` | Checkout return URL |
 | `DP_POLAR_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Back link in the Polar portal |
 | `DP_POLAR_TRIAL_DAYS` | `7` | Trial length sent on checkout |
-| `DP_POLAR_PRICE_MINOR` | `199900` | Pro price in minor units (paise); ₹1,999 |
-| `DP_POLAR_HOBBY_PRICE_MINOR` | `49900` | Hobby price in minor units (paise); ₹499 |
+| `DP_POLAR_PRICE_MINOR` | `179900` | Pro price in minor units (paise); ₹1,799 |
+| `DP_POLAR_HOBBY_PRICE_MINOR` | `39900` | Hobby price in minor units (paise); ₹399 |
 | `DP_POLAR_CURRENCY` | `inr` | Presentment currency |
 
 ## Plans and billing (Polar)
@@ -402,14 +402,15 @@ The launch pricing is deliberately flat so a single VPS cannot be oversold by on
 | Plan | Price | Projects | Services | Workspace cap | Per-service cap |
 |---|---|---|---|---|---|
 | Free | ₹0 | 3 | 5 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
-| Hobby | ₹499/month | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
-| Pro | ₹1,999/month | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
+| Hobby | ₹399/month | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
+| Pro | ₹1,799/month | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
 
 Both paid plans include a **7-day free trial**. Workspace CPU/RAM caps are enforced when a
 service is created or resized; the per-service cap prevents one container from consuming the
-whole workspace. Polar is the merchant of record.
+whole workspace. Polar is the merchant of record. Custom plans for dedicated capacity or
+invoice billing are handled by contact, not self-serve checkout.
 
-1. In Polar, create two **recurring monthly** products: Hobby at ₹499 and Pro at ₹1,999.
+1. In Polar, create two **recurring monthly** products: Hobby at ₹399 and Pro at ₹1,799.
    Checkout overrides the catalog amount with the values above and adds the trial.
 2. Create an organization access token and copy both product IDs.
 3. Add a webhook endpoint pointing at `https://<your-host>/api/v1/hooks/polar`, subscribe to

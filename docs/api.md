@@ -193,7 +193,7 @@ Services store the last observed/deployed SHA in `lastCommitSha`, and each deplo
 
 ## Billing
 
-Hobby is ₹499/month and Pro is ₹1,999/month, both with a 7-day free trial and billed by
+Hobby is ₹399/month and Pro is ₹1,799/month, both with a 7-day free trial and billed by
 Polar. Billing state is per team (the team is the billing account). `teams.plan` remains
 the entitlement source of truth: `hobby` or `pro` for `active`, `trialing`, and `past_due`
 subscriptions; `free` otherwise. Fixed caps are enforced server-side:
