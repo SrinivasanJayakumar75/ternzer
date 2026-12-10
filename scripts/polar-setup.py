@@ -39,18 +39,20 @@ PLANS = (
         "plan": "hobby",
         "name": "Ternzer Hobby",
         "amount": 38_500,
-        "fallback_amount": 400,
+        "fallback_amount": 499,
         "id_key": "DP_POLAR_HOBBY_PRODUCT_ID",
         "price_key": "DP_POLAR_HOBBY_PRICE_MINOR",
+        "fallback_key": "DP_POLAR_HOBBY_USD_PRICE_MINOR",
         "description": "For side projects and small apps that still need real deploys.",
     },
     {
         "plan": "pro",
         "name": "Ternzer Pro",
         "amount": 179_500,
-        "fallback_amount": 1_900,
+        "fallback_amount": 2_199,
         "id_key": "DP_POLAR_PRODUCT_ID",
         "price_key": "DP_POLAR_PRICE_MINOR",
+        "fallback_key": "DP_POLAR_USD_PRICE_MINOR",
         "description": "For teams shipping production apps, databases, and services every day.",
     },
 )
@@ -337,10 +339,20 @@ def main() -> None:
         "DP_POLAR_CURRENCY": currency,
     }
 
-    for plan in PLANS:
+    plans = [dict(plan) for plan in PLANS]
+    for plan in plans:
+        raw = values.get(plan["fallback_key"], "").strip()
+        if raw:
+            try:
+                plan["fallback_amount"] = int(raw)
+            except ValueError:
+                raise SystemExit(f"{plan['fallback_key']} must be an integer amount in cents")
+
+    for plan in plans:
         product_id = ensure_product(plan, values, token, base, currency)
         updates[plan["id_key"]] = product_id
         updates[plan["price_key"]] = str(plan["amount"])
+        updates[plan["fallback_key"]] = str(plan["fallback_amount"])
 
     secret = ensure_webhook(webhook_url, token, base, webhook_enabled)
     updates["DP_POLAR_WEBHOOK_SECRET"] = secret
@@ -351,8 +363,9 @@ def main() -> None:
 
     print()
     print("Polar configuration written to .env:")
-    for plan in PLANS:
+    for plan in plans:
         print(f"  {plan['id_key']}={updates[plan['id_key']]}")
+        print(f"  {plan['fallback_key']}={updates[plan['fallback_key']]}")
     print(f"  DP_POLAR_WEBHOOK_URL={webhook_url}")
     print(f"  DP_POLAR_WEBHOOK_SECRET=<written, {len(secret)} characters>")
     print()

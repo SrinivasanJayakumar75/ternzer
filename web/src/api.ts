@@ -103,6 +103,7 @@ export type Plan = {
   id: string;
   name: string;
   priceMinor: number;
+  usdPriceMinor: number;
   projectLimit: number;
   serviceLimit: number;
   cpuLimit: number;
@@ -115,6 +116,7 @@ export type Billing = {
   status: string;
   configured: boolean;
   priceMinor: number;
+  usdPriceMinor: number;
   currency: string;
   trialDays: number;
   currentPeriodEnd?: string | null;

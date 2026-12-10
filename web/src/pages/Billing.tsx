@@ -3,13 +3,15 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, Billing as BillingType, Plan, errMsg, toast } from '../api';
 import { Icon } from '../components/Icon';
+import { displayCurrency } from '../currency';
 
 function money(amountMinor: number, currency: string) {
   try {
-    return new Intl.NumberFormat('en-IN', {
+    const code = currency.toUpperCase();
+    return new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
       style: 'currency',
-      currency: currency.toUpperCase(),
-      maximumFractionDigits: 0,
+      currency: code,
+      maximumFractionDigits: code === 'INR' ? 0 : 2,
     }).format(amountMinor / 100);
   } catch {
     return `₹${Math.round(amountMinor / 100)}`;
@@ -159,6 +161,15 @@ export default function Billing() {
   const periodEnd = when(billing?.currentPeriodEnd);
   const trialDays = billing?.trialDays ?? 7;
   const currency = billing?.currency ?? 'inr';
+  const display = displayCurrency();
+  const activeCurrency = display === 'usd' ? 'usd' : currency;
+  const planPrice = (plan: Plan) =>
+    display === 'usd' && plan.usdPriceMinor > 0
+      ? money(plan.usdPriceMinor, 'usd')
+      : money(plan.priceMinor, currency);
+  const currentPrice = display === 'usd'
+    ? billing?.usdPriceMinor ?? 0
+    : billing?.priceMinor ?? 0;
 
   return (
     <div className="page">
@@ -225,7 +236,7 @@ export default function Billing() {
           </p>
 
           <div className="billing-hero-price">
-            <b>{money(isPaid ? current?.priceMinor ?? 0 : 0, currency)}</b>
+            <b>{money(isPaid ? currentPrice : 0, activeCurrency)}</b>
             <span>{isPaid ? '/ month' : 'forever'}</span>
           </div>
 
@@ -322,7 +333,7 @@ export default function Billing() {
               <div className="billing-plan-card-head">
                 <h3 className="billing-plan-name">{plan.name}</h3>
                 <div className="billing-plan-price">
-                  {money(plan.priceMinor, currency)}
+                  {planPrice(plan)}
                   <span>/ month</span>
                 </div>
               </div>
@@ -356,7 +367,7 @@ export default function Billing() {
               <div className="billing-plan-note">
                 {isCurrent
                   ? 'This plan is active for your workspace right now.'
-                  : `Then ${money(plan.priceMinor, currency)}/month. Cancel anytime from the Polar portal.`}
+                  : `Then ${planPrice(plan)}/month. Cancel anytime from the Polar portal.`}
               </div>
             </div>
           );
@@ -371,7 +382,7 @@ export default function Billing() {
           <h3>How the trial works</h3>
           <p>
             Your trial runs for {trialDays} days. After that, Polar charges the plan you selected —{' '}
-            {paidPlans.map((p) => money(p.priceMinor, currency)).join(' or ')} per month — unless
+            {paidPlans.map((p) => planPrice(p)).join(' or ')} per month - unless
             you cancel. You can update your card, switch plans, or cancel in the Polar portal at any
             time.
           </p>
@@ -390,8 +401,8 @@ export default function Billing() {
       </div>
 
       <div className="billing-provider-note">
-        Billing provider: <b>Polar</b> · billed monthly in INR · cancel anytime from the customer
-        portal.
+        Billing provider: <b>Polar</b> · billed monthly in{' '}
+        {display === 'usd' ? 'USD' : 'INR'} · cancel anytime from the customer portal.
       </div>
     </div>
   );

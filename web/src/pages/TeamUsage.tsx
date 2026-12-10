@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, errMsg, toast, Usage } from '../api';
+import { priceLabel } from '../currency';
 
 function pct(used: number, limit: number) {
   if (!limit) return 0;
@@ -151,7 +152,7 @@ export default function TeamUsage() {
             <Link to="/billing" style={{ color: 'var(--accent)' }}>
               Start a 7-day free trial
             </Link>{' '}
-            from ₹385/month.
+            from {priceLabel('hobby')}/month.
           </>
         ) : (
           <>

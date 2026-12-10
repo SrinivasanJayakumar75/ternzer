@@ -36,7 +36,8 @@ public class PolarClient {
         this.json = json;
     }
 
-    public Checkout createCheckout(UUID teamId, UUID userId, String email, String name, String planId) {
+    public Checkout createCheckout(UUID teamId, UUID userId, String email, String name, String planId,
+                                   String clientIp) {
         DpProperties.Polar polar = props.polar();
         String productId = polar.productIdFor(planId);
         if (!polar.checkoutConfigured(planId)) {
@@ -54,13 +55,11 @@ public class PolarClient {
                 "plan", planId));
         if (name != null && !name.isBlank()) body.put("customer_name", name.trim());
         if (email != null && !email.isBlank()) body.put("customer_email", email.trim());
+        if (clientIp != null && !clientIp.isBlank()) body.put("customer_ip_address", clientIp);
 
-        if (polar.currency() != null && !polar.currency().isBlank()) {
-            body.put("currency", polar.currency().toLowerCase());
-        }
-        // Use the product catalogue prices. Polar requires the organization's
-        // default presentment currency in any ad-hoc price override, and the
-        // products already carry INR plus the USD fallback configured in Polar.
+        // Use the product catalogue prices and let Polar choose the presentment
+        // currency from the customer's IP. Do not force INR here; otherwise US,
+        // Australian, and Singapore customers are charged in INR.
         if (polar.trialDays() > 0) {
             body.put("allow_trial", true);
             body.put("trial_interval", "day");

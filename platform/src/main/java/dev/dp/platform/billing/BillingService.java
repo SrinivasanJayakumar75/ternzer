@@ -27,6 +27,7 @@ public class BillingService {
             String id,
             String name,
             long priceMinor,
+            long usdPriceMinor,
             int projectLimit,
             int serviceLimit,
             double cpuLimit,
@@ -41,6 +42,7 @@ public class BillingService {
             String status,
             boolean configured,
             long priceMinor,
+            long usdPriceMinor,
             String currency,
             int trialDays,
             Instant currentPeriodEnd,
@@ -74,6 +76,7 @@ public class BillingService {
                         plan.id(),
                         plan.name(),
                         plan.priceMinor(),
+                        plan.usdPriceMinor(),
                         plan.projectLimit(),
                         plan.serviceLimit(),
                         plan.teamCpuLimit(),
@@ -86,6 +89,7 @@ public class BillingService {
                 row.status(),
                 p.configured(),
                 current.priceMinor(),
+                current.usdPriceMinor(),
                 p.currency(),
                 p.trialDays(),
                 row.currentPeriodEnd(),
@@ -96,7 +100,7 @@ public class BillingService {
                 plans);
     }
 
-    public String startCheckout(AuthPrincipal principal, String requestedPlan) {
+    public String startCheckout(AuthPrincipal principal, String requestedPlan, String clientIp) {
         String plan = requestedPlan == null || requestedPlan.isBlank()
                 ? "pro" : requestedPlan.trim().toLowerCase();
         if (!PlanLimits.isPaid(plan)) {
@@ -115,7 +119,7 @@ public class BillingService {
                 .map(u -> u.name())
                 .orElse(principal.email());
         PolarClient.Checkout checkout = polar.createCheckout(
-                principal.teamId(), principal.userId(), principal.email(), name, plan);
+                principal.teamId(), principal.userId(), principal.email(), name, plan, clientIp);
         return checkout.url();
     }
 

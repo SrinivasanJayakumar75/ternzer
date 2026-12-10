@@ -391,9 +391,11 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_POLAR_SUCCESS_URL` | `http://localhost:3000/billing?checkout_id={CHECKOUT_ID}` | Checkout return URL |
 | `DP_POLAR_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Back link in the Polar portal |
 | `DP_POLAR_TRIAL_DAYS` | `7` | Trial length sent on checkout |
-| `DP_POLAR_PRICE_MINOR` | `179500` | Pro reference price in minor units; checkout uses the Polar product catalogue |
-| `DP_POLAR_HOBBY_PRICE_MINOR` | `38500` | Hobby reference price in minor units; checkout uses the Polar product catalogue |
-| `DP_POLAR_CURRENCY` | `inr` | Presentment currency |
+| `DP_POLAR_PRICE_MINOR` | `179500` | Pro INR reference price; checkout uses the Polar product catalogue |
+| `DP_POLAR_HOBBY_PRICE_MINOR` | `38500` | Hobby INR reference price; checkout uses the Polar product catalogue |
+| `DP_POLAR_USD_PRICE_MINOR` | `2199` | Pro USD fallback price used by the Polar setup script |
+| `DP_POLAR_HOBBY_USD_PRICE_MINOR` | `499` | Hobby USD fallback price used by the Polar setup script |
+| `DP_POLAR_CURRENCY` | `inr` | Default/display currency; checkout localizes from the customer IP |
 
 ## Plans and billing (Polar)
 
@@ -407,8 +409,10 @@ The launch pricing is deliberately flat so a single VPS cannot be oversold by on
 
 Both paid plans include a **7-day free trial**. Workspace CPU/RAM caps are enforced when a
 service is created or resized; the per-service cap prevents one container from consuming the
-whole workspace. Polar is the merchant of record. Custom plans for dedicated capacity or
-invoice billing are handled by contact, not self-serve checkout.
+whole workspace. Polar is the merchant of record. Indian customers are charged INR; other
+countries fall back to the product's USD price, selected by Polar from the customer IP.
+Custom plans for dedicated capacity or invoice billing are handled by contact, not
+self-serve checkout.
 
 1. Create an organization access token in Polar with product and webhook write scopes.
 2. Put it in `.env` as `DP_POLAR_ACCESS_TOKEN`, then run:

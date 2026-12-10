@@ -212,10 +212,11 @@ subscriptions; `free` otherwise. Fixed caps are enforced server-side:
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |
 
 Checkout sends `external_customer_id = <team id>`, `metadata.team_id`, `metadata.plan`, the
-account email, and `trial_interval=day` / `trial_interval_count=DP_POLAR_TRIAL_DAYS`. It uses
-the prices configured on the Polar product catalogue, including the organization's default
-presentment currency, rather than an ad-hoc price override. Both Polar products must be
-recurring monthly products with the expected INR prices (and any required fallback currency).
+account email, `customer_ip_address`, and `trial_interval=day` /
+`trial_interval_count=DP_POLAR_TRIAL_DAYS`. It uses the prices configured on the Polar product
+catalogue rather than an ad-hoc price override. Both Polar products are recurring monthly and
+carry INR plus a USD fallback. Polar uses the forwarded customer IP to choose INR for Indian
+customers and USD for other countries, falling back to the organization default currency.
 The selected product ID is stored by Polar, and the webhook falls back to it when metadata is
 missing.
 

@@ -13,6 +13,7 @@ public final class PlanLimits {
             String id,
             String name,
             long priceMinor,
+            long usdPriceMinor,
             int projectLimit,
             int serviceLimit,
             double teamCpuLimit,
@@ -27,21 +28,21 @@ public final class PlanLimits {
     }
 
     public static final Limits FREE = new Limits(
-            "free", "Free", 0L,
+            "free", "Free", 0L, 0L,
             3, 5,
             0.5, 1024,
             0.25, 512,
             1);
 
     public static final Limits HOBBY = new Limits(
-            "hobby", "Hobby", 38_500L,
+            "hobby", "Hobby", 38_500L, 499L,
             10, 10,
             1.0, 2048,
             0.5, 1024,
             3);
 
     public static final Limits PRO = new Limits(
-            "pro", "Pro", 179_500L,
+            "pro", "Pro", 179_500L, 2_199L,
             100, 40,
             4.0, 8192,
             2.0, 4096,
