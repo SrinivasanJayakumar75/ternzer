@@ -3,7 +3,7 @@ import { useAuth } from '../App';
 import { ConsoleLink } from '../components/ConsoleLink';
 import { CustomPlanCard } from '../components/CustomPlanCard';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
-import { billedNote, displayCurrency, priceLabel } from '../currency';
+import { billedNote, OUTSIDE_INDIA_NOTE, priceLabel } from '../currency';
 import '../marketing.css';
 
 const FREE_FEATURES = [
@@ -63,7 +63,6 @@ const INCLUDED = [
 
 export default function Pricing() {
   const { me } = useAuth();
-  const currency = displayCurrency();
   const active = me?.teams.find((t) => t.team.id === me.activeTeamId)?.team;
   const isPaid = !!active && active.plan !== 'free';
   const paidCta = (plan: 'hobby' | 'pro') => {
@@ -132,7 +131,7 @@ export default function Pricing() {
                 <span className="mk-plan-badge">7 days free</span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('hobby', currency)} <span>/ month</span>
+                {priceLabel('hobby')} <span>/ month</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -146,7 +145,7 @@ export default function Pricing() {
               >
                 {paidCta('hobby')}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote(currency)}</div>
+              <div className="mk-plan-note">{billedNote()}</div>
             </article>
 
             <article className="mk-plan mk-plan-pro">
@@ -156,7 +155,7 @@ export default function Pricing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('pro', currency)} <span>/ month</span>
+                {priceLabel('pro')} <span>/ month</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -170,11 +169,12 @@ export default function Pricing() {
               >
                 {paidCta('pro')}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote(currency)}</div>
+              <div className="mk-plan-note">{billedNote()}</div>
             </article>
 
             <CustomPlanCard />
           </div>
+          <p className="mk-currency-note">{OUTSIDE_INDIA_NOTE}</p>
         </section>
 
         <section className="mk-section mk-compare-section" id="compare">

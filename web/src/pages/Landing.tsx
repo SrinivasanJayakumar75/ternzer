@@ -4,7 +4,7 @@ import { ConsoleLink } from '../components/ConsoleLink';
 import { CustomPlanCard } from '../components/CustomPlanCard';
 import { Icon } from '../components/Icon';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
-import { billedNote, displayCurrency, priceLabel } from '../currency';
+import { billedNote, OUTSIDE_INDIA_NOTE, priceLabel } from '../currency';
 import '../marketing.css';
 
 const HOBBY_FEATURES = [
@@ -29,7 +29,6 @@ const PRO_FEATURES = [
 
 export default function Landing() {
   const { me } = useAuth();
-  const currency = displayCurrency();
   const active = me?.teams.find((t) => t.team.id === me.activeTeamId)?.team;
   const isPaid = !!active && active.plan !== 'free';
   const primaryTo = me ? '/billing' : '/register?plan=hobby';
@@ -407,7 +406,7 @@ export default function Landing() {
                 <span className="mk-plan-badge">7 days free</span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('hobby', currency)} <span>/ month</span>
+                {priceLabel('hobby')} <span>/ month</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -421,7 +420,7 @@ export default function Landing() {
               >
                 {me ? 'Choose Hobby in billing' : 'Start 7-day free trial'}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote(currency)}</div>
+              <div className="mk-plan-note">{billedNote()}</div>
             </article>
 
             <article className="mk-plan mk-plan-pro">
@@ -431,7 +430,7 @@ export default function Landing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('pro', currency)} <span>/ month</span>
+                {priceLabel('pro')} <span>/ month</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -445,11 +444,12 @@ export default function Landing() {
               >
                 {isPaid ? 'Manage subscription' : 'Start 7-day free trial'}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote(currency)}</div>
+              <div className="mk-plan-note">{billedNote()}</div>
             </article>
 
             <CustomPlanCard />
           </div>
+          <p className="mk-currency-note">{OUTSIDE_INDIA_NOTE}</p>
           <div className="mk-pricing-more">
             <Link to="/pricing">Compare every plan and limit <span>→</span></Link>
           </div>
@@ -471,10 +471,9 @@ export default function Landing() {
             <details>
               <summary>What happens after the trial?</summary>
               <p>
-                Paid plans start at {priceLabel('hobby', currency)}/month (Hobby) or{' '}
-                {priceLabel('pro', currency)}/month (Pro), billed through Polar. You can cancel from
-                the customer portal at any time. Without an active subscription, the workspace falls
-                back to the free plan.
+                Paid plans start at {priceLabel('hobby')}/month (Hobby) or {priceLabel('pro')}/month
+                (Pro), billed through Polar. You can cancel from the customer portal at any time.
+                Without an active subscription, the workspace falls back to the free plan.
               </p>
             </details>
             <details>
