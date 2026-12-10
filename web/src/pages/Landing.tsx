@@ -123,15 +123,15 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="mk-logos" aria-label="Supported tools">
-          <span className="mk-logos-label">Works with the stack you already love</span>
+        <section className="mk-logos" aria-label="Deploy anything">
+          <span className="mk-logos-label">Deploy what you build</span>
           <div className="mk-logo-row">
-            <span className="mk-logo-pill">GitHub</span>
-            <span className="mk-logo-pill">Docker</span>
-            <span className="mk-logo-pill">Postgres</span>
-            <span className="mk-logo-pill">Traefik</span>
-            <span className="mk-logo-pill">Spring Boot</span>
-            <span className="mk-logo-pill">React</span>
+            <span className="mk-logo-pill">Frontend frameworks</span>
+            <span className="mk-logo-pill">Backend frameworks</span>
+            <span className="mk-logo-pill">Databases</span>
+            <span className="mk-logo-pill">Docker images</span>
+            <span className="mk-logo-pill">AI apps</span>
+            <span className="mk-logo-pill">And much more</span>
           </div>
         </section>
 
