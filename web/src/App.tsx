@@ -4,6 +4,8 @@ import { activeTeam, api, Me, setActiveTeam } from './api';
 import { AppShell } from './components/AppShell';
 import Landing from './pages/Landing';
 import Pricing from './pages/Pricing';
+import About from './pages/About';
+import Docs from './pages/Docs';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Login from './pages/Login';
@@ -105,6 +107,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/pricing" element={<Pricing />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/docs" element={<Docs />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/login" element={<Login />} />

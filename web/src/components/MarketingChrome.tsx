@@ -46,7 +46,8 @@ export function MarketingNav() {
           <a href={hash('product')}>Product</a>
           <a href={hash('solutions')}>Solutions</a>
           <Link to="/pricing">Pricing</Link>
-          <a href={hash('faq')}>Resources</a>
+          <Link to="/docs">Docs</Link>
+          <Link to="/about">About</Link>
         </nav>
 
         <div className="mk-nav-actions">
@@ -72,7 +73,8 @@ export function MarketingNav() {
           <a href={hash('product')}>Product</a>
           <a href={hash('solutions')}>Solutions</a>
           <Link to="/pricing">Pricing</Link>
-          <a href={hash('faq')}>Resources</a>
+          <Link to="/docs">Docs</Link>
+          <Link to="/about">About</Link>
           <div className="mk-mobile-actions">
             <ConsoleLink to={me ? '/app' : '/login'}>{me ? 'Dashboard' : 'Sign in'}</ConsoleLink>
             <ConsoleLink className="mk-nav-cta" to={me ? '/app' : '/register?plan=hobby'}>
@@ -106,9 +108,11 @@ export function MarketingFooter() {
             <a href="/#solutions">Solutions</a>
             <a href="/#how">How it works</a>
             <Link to="/pricing">Pricing</Link>
+            <Link to="/docs">Docs</Link>
           </div>
           <div className="mk-footer-col">
             <h4>Company</h4>
+            <Link to="/about">About</Link>
             <a href="/#faq">FAQ</a>
             <a href="mailto:hello@ternzer.dev">Contact</a>
             <Link to="/#product">Security</Link>
