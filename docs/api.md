@@ -206,7 +206,7 @@ subscriptions; `free` otherwise. Fixed caps are enforced server-side:
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| GET | `/billing` | | `{ plan, status, configured, priceMinor, currency, trialDays, currentPeriodEnd, trialEnd, cancelAtPeriodEnd, hasSubscription, provider, plans[] }` |
+| GET | `/billing` | | `{ plan, status, configured, priceMinor, usdPriceMinor, currency, trialDays, currentPeriodEnd, trialEnd, cancelAtPeriodEnd, hasSubscription, provider, plans[] }` |
 | POST | `/billing/checkout?plan=hobby\|pro` | | creates a Polar checkout session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/billing/portal` | | creates a Polar customer portal session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |
