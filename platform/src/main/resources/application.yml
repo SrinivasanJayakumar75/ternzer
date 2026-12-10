@@ -92,10 +92,10 @@ dp:
     success-url: ${DP_POLAR_SUCCESS_URL:http://localhost:3000/billing?checkout_id={CHECKOUT_ID}}
     portal-return-url: ${DP_POLAR_PORTAL_RETURN_URL:http://localhost:3000/billing}
     trial-days: ${DP_POLAR_TRIAL_DAYS:7}
-    price-minor: ${DP_POLAR_PRICE_MINOR:179900}
+    price-minor: ${DP_POLAR_PRICE_MINOR:179500}
     currency: ${DP_POLAR_CURRENCY:inr}
     hobby-product-id: ${DP_POLAR_HOBBY_PRODUCT_ID:}
-    hobby-price-minor: ${DP_POLAR_HOBBY_PRICE_MINOR:39900}
+    hobby-price-minor: ${DP_POLAR_HOBBY_PRICE_MINOR:38500}
 
 logging:
   level:

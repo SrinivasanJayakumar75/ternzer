@@ -151,7 +151,7 @@ export default function TeamUsage() {
             <Link to="/billing" style={{ color: 'var(--accent)' }}>
               Start a 7-day free trial
             </Link>{' '}
-            from ₹399/month.
+            from ₹385/month.
           </>
         ) : (
           <>

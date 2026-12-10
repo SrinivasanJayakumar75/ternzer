@@ -405,7 +405,7 @@ export default function Landing() {
                 <span className="mk-plan-badge">7 days free</span>
               </div>
               <div className="mk-plan-price">
-                ₹399 <span>/ month</span>
+                ₹385 <span>/ month</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -429,7 +429,7 @@ export default function Landing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                ₹1,799 <span>/ month</span>
+                ₹1,795 <span>/ month</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -469,7 +469,7 @@ export default function Landing() {
             <details>
               <summary>What happens after the trial?</summary>
               <p>
-                Paid plans start at ₹399/month (Hobby) or ₹1,799/month (Pro), billed through Polar.
+                Paid plans start at ₹385/month (Hobby) or ₹1,795/month (Pro), billed through Polar.
                 You can cancel from the customer portal at any time. Without an active subscription,
                 the workspace falls back to the free plan.
               </p>

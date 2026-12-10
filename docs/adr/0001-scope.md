@@ -65,7 +65,7 @@ provider support remain follow-ups.
 
 `teams.plan` plus server-side checks make the SaaS boundary real instead of decorative.
 The launch catalogue is flat: Free (3 projects, 5 services, 0.5 vCPU / 1 GB), Hobby
-(₹399/month, 10/10, 1 vCPU / 2 GB), and Pro (₹1,799/month, 100/40, 4 vCPU / 8 GB). Both
+(₹385/month, 10/10, 1 vCPU / 2 GB), and Pro (₹1,795/month, 100/40, 4 vCPU / 8 GB). Both
 paid plans include a 7-day trial. Per-service caps prevent one service from consuming the
 whole workspace, and workspace CPU/RAM is checked when services are created or resized.
 Polar is the merchant of record; verified subscription webhooks are the entitlement source.

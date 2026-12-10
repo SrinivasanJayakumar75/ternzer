@@ -38,7 +38,7 @@ PLANS = (
     {
         "plan": "hobby",
         "name": "Ternzer Hobby",
-        "amount": 39_900,
+        "amount": 38_500,
         "fallback_amount": 400,
         "id_key": "DP_POLAR_HOBBY_PRODUCT_ID",
         "price_key": "DP_POLAR_HOBBY_PRICE_MINOR",
@@ -47,7 +47,7 @@ PLANS = (
     {
         "plan": "pro",
         "name": "Ternzer Pro",
-        "amount": 179_900,
+        "amount": 179_500,
         "fallback_amount": 1_900,
         "id_key": "DP_POLAR_PRODUCT_ID",
         "price_key": "DP_POLAR_PRICE_MINOR",

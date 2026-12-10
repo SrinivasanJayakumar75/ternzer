@@ -17,8 +17,8 @@ class PlanLimitsTest {
 
     @Test
     void paidPlansHaveExpectedPricesAndCaps() {
-        assertThat(PlanLimits.HOBBY.priceMinor()).isEqualTo(39_900);
-        assertThat(PlanLimits.PRO.priceMinor()).isEqualTo(179_900);
+        assertThat(PlanLimits.HOBBY.priceMinor()).isEqualTo(38_500);
+        assertThat(PlanLimits.PRO.priceMinor()).isEqualTo(179_500);
         assertThat(PlanLimits.paid()).containsExactly(PlanLimits.HOBBY, PlanLimits.PRO);
 
         assertThat(PlanLimits.HOBBY.teamCpuLimit()).isLessThan(PlanLimits.PRO.teamCpuLimit());
