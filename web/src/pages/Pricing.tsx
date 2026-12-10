@@ -208,7 +208,7 @@ export default function Pricing() {
             </table>
           </div>
           <div className="mk-pricing-more">
-            <a href="mailto:hello@ternzer.dev?subject=Ternzer%20Custom%20plan">
+            <a href="mailto:monotron@monotron.in?subject=Ternzer%20Custom%20plan">
               Need more than Pro? Talk to us about a custom plan <span>→</span>
             </a>
           </div>

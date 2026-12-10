@@ -213,7 +213,7 @@ export default function Privacy() {
                 may also withdraw consent where processing is based on consent.
               </p>
               <p>
-                To make a request, contact <a href="mailto:legal@ternzer.dev">legal@ternzer.dev</a>. We
+                To make a request, contact <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. We
                 may need to verify your identity. If your organisation operates the Ternzer instance,
                 please contact that organisation first, because it controls the workspace data.
               </p>
@@ -286,8 +286,8 @@ export default function Privacy() {
             <>
               <p>
                 Questions, requests, or concerns about privacy can be sent to{' '}
-                <a href="mailto:legal@ternzer.dev">legal@ternzer.dev</a>. For security issues, contact{' '}
-                <a href="mailto:security@ternzer.dev">security@ternzer.dev</a>.
+                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. For security issues, contact{' '}
+                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
               </p>
               <p>
                 See also our <Link to="/terms">Terms of Service</Link>.

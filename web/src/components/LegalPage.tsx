@@ -70,8 +70,8 @@ export function LegalPage({
                 <h3>Questions about this document?</h3>
                 <p>We are happy to clarify anything before you create an account.</p>
               </div>
-              <a className="mk-btn mk-btn-secondary" href="mailto:legal@ternzer.dev">
-                legal@ternzer.dev
+              <a className="mk-btn mk-btn-secondary" href="mailto:monotron@monotron.in">
+                monotron@monotron.in
               </a>
             </div>
           </article>

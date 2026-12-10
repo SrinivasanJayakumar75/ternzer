@@ -272,7 +272,7 @@ export default function Terms() {
               </p>
               <p>
                 Before filing a claim, both parties agree to try in good faith to resolve the dispute
-                informally by contacting <a href="mailto:legal@ternzer.dev">legal@ternzer.dev</a>.
+                informally by contacting <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
               </p>
             </>
           ),
@@ -298,8 +298,8 @@ export default function Terms() {
             <>
               <p>
                 Questions about these terms can be sent to{' '}
-                <a href="mailto:legal@ternzer.dev">legal@ternzer.dev</a>. For security issues, contact{' '}
-                <a href="mailto:security@ternzer.dev">security@ternzer.dev</a>.
+                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. For security issues, contact{' '}
+                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
               </p>
               <p>
                 See also our <Link to="/privacy">Privacy Policy</Link> and{' '}

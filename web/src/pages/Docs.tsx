@@ -382,8 +382,8 @@ export default function Docs() {
                 <h3>Need a hand?</h3>
                 <p>Tell us what you are deploying and where it is getting stuck.</p>
               </div>
-              <a className="mk-btn mk-btn-secondary" href="mailto:hello@ternzer.dev">
-                hello@ternzer.dev
+              <a className="mk-btn mk-btn-secondary" href="mailto:monotron@monotron.in">
+                monotron@monotron.in
               </a>
             </div>
           </article>

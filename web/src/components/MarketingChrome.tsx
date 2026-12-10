@@ -114,7 +114,7 @@ export function MarketingFooter() {
             <h4>Company</h4>
             <Link to="/about">About</Link>
             <a href="/#faq">FAQ</a>
-            <a href="mailto:hello@ternzer.dev">Contact</a>
+            <a href="mailto:monotron@monotron.in">Contact</a>
             <Link to="/#product">Security</Link>
           </div>
           <div className="mk-footer-col">
