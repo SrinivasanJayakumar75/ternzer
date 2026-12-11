@@ -164,7 +164,7 @@ public class BillingService {
 
     private void applySubscription(JsonNode data) {
         UUID teamId = resolveTeam(data);
-        if (teamId == null) {
+        if (teamId == null || authRepo.findTeam(teamId).isEmpty()) {
             log.warn("Polar subscription webhook has no known team: {}", data.path("id").asText());
             return;
         }
@@ -186,7 +186,7 @@ public class BillingService {
      */
     private void applyCustomerState(JsonNode data) {
         UUID teamId = resolveTeam(data);
-        if (teamId == null) return;
+        if (teamId == null || authRepo.findTeam(teamId).isEmpty()) return;
         String customerId = text(data, "id", null);
         JsonNode subscriptions = data.path("active_subscriptions");
         if (subscriptions.isArray() && !subscriptions.isEmpty()) {
