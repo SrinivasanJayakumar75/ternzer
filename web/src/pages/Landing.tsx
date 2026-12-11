@@ -462,13 +462,6 @@ export default function Landing() {
           </div>
           <div className="mk-faq">
             <details open>
-              <summary>Is Ternzer self-hosted?</summary>
-              <p>
-                Yes. Ternzer runs alongside your apps with Docker, Traefik, and Postgres. You keep
-                control of the host, network, and data.
-              </p>
-            </details>
-            <details>
               <summary>What happens after the trial?</summary>
               <p>
                 After 7 days, the trial services stop. Subscribe to Hobby at {priceLabel('hobby')}
