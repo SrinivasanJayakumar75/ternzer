@@ -50,6 +50,7 @@ public class ProjectController {
     public ProjectView create(@RequestBody CreateProject body) {
         if (body.name() == null || body.name().isBlank()) throw ApiException.badRequest("name is required");
         UUID teamId = tenancy.teamId();
+        auth.assertNotSuspended(teamId);
         AuthService.Usage usage = auth.usage(teamId);
         if (usage.projects() >= usage.projectLimit()) {
             throw ApiException.conflict("project limit reached (" + usage.projectLimit() + " on the "

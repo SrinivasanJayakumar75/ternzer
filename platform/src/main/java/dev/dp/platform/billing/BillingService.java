@@ -39,6 +39,7 @@ public class BillingService {
 
     public record BillingView(
             String plan,
+            String planName,
             String status,
             boolean configured,
             long priceMinor,
@@ -47,7 +48,9 @@ public class BillingService {
             int trialDays,
             Instant currentPeriodEnd,
             Instant trialEnd,
+            Instant accountTrialEndsAt,
             boolean cancelAtPeriodEnd,
+            boolean suspended,
             boolean hasSubscription,
             String provider,
             List<PlanView> plans
@@ -58,12 +61,15 @@ public class BillingService {
     private final AuthRepo authRepo;
     private final DpProperties props;
     private final PolarClient polar;
+    private final TrialService trials;
 
-    public BillingService(BillingRepo repo, AuthRepo authRepo, DpProperties props, PolarClient polar) {
+    public BillingService(BillingRepo repo, AuthRepo authRepo, DpProperties props, PolarClient polar,
+                          TrialService trials) {
         this.repo = repo;
         this.authRepo = authRepo;
         this.props = props;
         this.polar = polar;
+        this.trials = trials;
     }
 
     public BillingView view(UUID teamId) {
@@ -86,6 +92,7 @@ public class BillingService {
                 .toList();
         return new BillingView(
                 team.plan(),
+                current.name(),
                 row.status(),
                 p.configured(),
                 current.priceMinor(),
@@ -94,7 +101,9 @@ public class BillingService {
                 p.trialDays(),
                 row.currentPeriodEnd(),
                 row.trialEnd(),
+                team.trialEndsAt(),
                 row.cancelAtPeriodEnd(),
+                team.suspendedAt() != null,
                 row.polarSubscriptionId() != null,
                 "polar",
                 plans);
@@ -194,9 +203,25 @@ public class BillingService {
     }
 
     private void applyPlan(UUID teamId, String status, String paidPlan) {
-        authRepo.updatePlan(teamId, entitled(status)
-                ? (PlanLimits.isPaid(paidPlan) ? paidPlan : "pro")
-                : "free");
+        if (entitled(status)) {
+            String plan = PlanLimits.isPaid(paidPlan) ? paidPlan : "pro";
+            if ("past_due".equals(status)) {
+                Team team = authRepo.findTeam(teamId).orElse(null);
+                if (team == null || team.suspendedAt() == null) {
+                    authRepo.updatePlan(teamId, plan);
+                }
+            } else {
+                trials.activateTeam(teamId, plan);
+            }
+            return;
+        }
+
+        Team team = authRepo.findTeam(teamId).orElse(null);
+        if (team == null) return;
+        boolean wasPaid = "hobby".equalsIgnoreCase(team.plan()) || "pro".equalsIgnoreCase(team.plan());
+        if (wasPaid || team.suspendedAt() != null) {
+            trials.suspendTeam(teamId);
+        }
     }
 
     /**

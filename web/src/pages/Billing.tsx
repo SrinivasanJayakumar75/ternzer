@@ -156,11 +156,19 @@ export default function Billing() {
 
   const current = billing?.plans.find((p) => p.id === billing.plan);
   const paidPlans = billing?.plans.filter((p) => p.priceMinor > 0) ?? [];
-  const isPaid = !!billing && billing.plan !== 'free';
-  const trialEnd = when(billing?.trialEnd);
+  const isPaid = billing?.plan === 'hobby' || billing?.plan === 'pro';
+  const isTrial = billing?.plan === 'trial';
+  const suspended = !!billing?.suspended;
+  const planName = billing?.planName ?? current?.name ?? 'Free';
+  const trialEnd = when(billing?.accountTrialEndsAt);
   const periodEnd = when(billing?.currentPeriodEnd);
   const trialDays = billing?.trialDays ?? 7;
   const currency = billing?.currency ?? 'inr';
+  const statusText = suspended
+    ? 'Subscription required'
+    : isTrial
+      ? 'Free trial'
+      : statusLabel(billing?.status ?? 'inactive');
 
   return (
     <div className="page">
@@ -168,7 +176,7 @@ export default function Billing() {
         <div>
           <h1 className="page-title">Billing</h1>
           <div className="page-sub">
-            {membership?.team.name} · {current?.name ?? 'Free'} plan · fixed limits, no surprises
+            {membership?.team.name} · {planName} plan · fixed limits, no surprises
           </div>
         </div>
         <div className="page-actions">
@@ -215,20 +223,24 @@ export default function Billing() {
               <div className="billing-eyebrow">Current subscription</div>
             </div>
             <span className={`chip${isPaid ? ' chip-ok' : ''}`}>
-              {statusLabel(billing?.status ?? 'inactive')}
+              {statusText}
             </span>
           </div>
 
-          <h2 className="billing-plan-title">{current?.name ?? 'Free'} plan</h2>
+          <h2 className="billing-plan-title">{planName} plan</h2>
           <p>
-            {isPaid
-              ? `Your workspace is ${statusLabel(billing?.status ?? '').toLowerCase()}. Limits are enforced automatically across every project and service.`
-              : 'You are on the free plan. Start a trial to raise project, service, compute, and domain limits.'}
+            {suspended
+              ? 'Your free trial has ended. Subscribe to restart your services and keep deploying.'
+              : isTrial
+                ? `Your 7-day trial is active with up to 2 services. It ends ${trialEnd ?? 'soon'}. Subscribe before then to keep your services online.`
+                : isPaid
+                  ? `Your workspace is ${statusLabel(billing?.status ?? '').toLowerCase()}. Limits are enforced automatically across every project and service.`
+                  : 'You are on the free plan. Subscribe to raise project, service, compute, and domain limits.'}
           </p>
 
           <div className="billing-hero-price">
-            <b>{money(isPaid ? current?.priceMinor ?? 0 : 0, currency)}</b>
-            <span>{isPaid ? '/ month' : 'forever'}</span>
+            <b>{isPaid ? money(current?.priceMinor ?? 0, currency) : suspended ? 'Suspended' : isTrial ? 'Free trial' : money(0, currency)}</b>
+            <span>{isPaid ? '/ month' : suspended ? 'subscribe to continue' : isTrial ? '7 days' : 'forever'}</span>
           </div>
 
           <div className="billing-actions">
@@ -272,9 +284,9 @@ export default function Billing() {
             <span>Custom domains</span>
             <b>{current?.domainLimit ?? '—'}</b>
           </div>
-          {isPaid && billing?.status === 'trialing' && trialEnd && (
+          {(isTrial || suspended) && trialEnd && (
             <div className="billing-stat-row">
-              <span>Trial ends</span>
+              <span>{suspended ? 'Trial ended' : 'Trial ends'}</span>
               <b>{trialEnd}</b>
             </div>
           )}
@@ -303,8 +315,8 @@ export default function Billing() {
         <div>
           <h2 className="section-title">Choose your plan</h2>
           <p className="section-sub">
-            Fixed monthly plans with hard resource caps. Both paid plans include a {trialDays}-day
-            free trial.
+            Fixed monthly plans with hard resource caps. New workspaces get a {trialDays}-day trial
+            with up to 2 services; subscriptions start billing immediately.
           </p>
         </div>
       </div>
@@ -314,7 +326,7 @@ export default function Billing() {
           const isCurrent = plan.id === billing?.plan;
           const loading = busy === `checkout:${plan.id}`;
           const featured = plan.id === 'pro';
-          const flag = isCurrent ? 'Current plan' : featured ? 'Most popular' : `${trialDays}-day trial`;
+          const flag = isCurrent ? 'Current plan' : featured ? 'Most popular' : 'Monthly plan';
           return (
             <div
               className={`billing-plan-card${featured ? ' featured' : ''}${isCurrent ? ' current' : ''}`}
@@ -351,14 +363,14 @@ export default function Billing() {
                   {loading
                     ? 'Opening checkout…'
                     : plan.available
-                      ? `Start ${trialDays}-day free trial`
+                      ? 'Subscribe'
                       : 'Not configured'}
                 </button>
               )}
               <div className="billing-plan-note">
                 {isCurrent
                   ? 'This plan is active for your workspace right now.'
-                  : `Then ${money(plan.priceMinor, currency)}/month. Cancel anytime from the Polar portal.`}
+                  : `${money(plan.priceMinor, currency)}/month, billed immediately. Cancel anytime from the Polar portal.`}
               </div>
             </div>
           );
@@ -376,10 +388,11 @@ export default function Billing() {
           </div>
           <h3>How the trial works</h3>
           <p>
-            Your trial runs for {trialDays} days. After that, Polar charges the plan you selected —{' '}
-            {paidPlans.map((p) => money(p.priceMinor, currency)).join(' or ')} per month - unless
-            you cancel. You can update your card, switch plans, or cancel in the Polar portal at any
-            time.
+            New workspaces get {trialDays} days with up to 2 services. When the trial ends, the
+            services stop and the workspace waits for a subscription. Subscribing charges the
+            selected plan immediately, then renews monthly at{' '}
+            {paidPlans.map((p) => money(p.priceMinor, currency)).join(' or ')}. You can update your
+            card, switch plans, or cancel in the Polar portal at any time.
           </p>
         </article>
         <article className="billing-info-card">
@@ -388,16 +401,17 @@ export default function Billing() {
           </div>
           <h3>Payments and invoices</h3>
           <p>
-            Payments, taxes, and invoices are handled securely by Polar. If a payment fails, the
-            team drops to the free plan once Polar revokes the subscription. View current limits on
-            the <Link to="/team/usage">usage page</Link> at any time.
+            Payments, taxes, and invoices are handled securely by Polar. If a renewal payment fails,
+            access continues for 3 days while Polar retries. After that, services stop until the
+            payment is fixed. View current limits on the{' '}
+            <Link to="/team/usage">usage page</Link> at any time.
           </p>
         </article>
       </div>
 
       <div className="billing-provider-note">
-        Billing provider: <b>Polar</b> · billed monthly in INR · cancel anytime from the customer
-        portal.
+        Billing provider: <b>Polar</b> · INR in India, USD outside India · cancel anytime from the
+        customer portal.
       </div>
     </div>
   );

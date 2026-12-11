@@ -193,32 +193,34 @@ Services store the last observed/deployed SHA in `lastCommitSha`, and each deplo
 
 ## Billing
 
-Hobby is ₹385/month and Pro is ₹1,795/month, both with a 7-day free trial and billed by
-Polar. Billing state is per team (the team is the billing account). `teams.plan` remains
-the entitlement source of truth: `hobby` or `pro` for `active`, `trialing`, and `past_due`
-subscriptions; `free` otherwise. Fixed caps are enforced server-side:
+Hobby is ?385/month and Pro is ?1,795/month, billed monthly by Polar. New workspaces
+get a separate app-managed 7-day trial with 1 project, 2 services, 0.5 vCPU, 1 GB RAM,
+and 1 domain. When it expires, services stop until a subscription is active. Billing state
+is per team (the team is the billing account). `teams.plan` is the entitlement source of
+truth: `trial`, `hobby`, or `pro` while active; `free` otherwise. Fixed caps are enforced
+server-side:
 
 | Plan | Projects | Services | Workspace CPU/RAM | Per-service CPU/RAM |
 |---|---|---|---|---|
 | `free` | 3 | 5 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
+| `trial` | 1 | 2 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
 | `hobby` | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
 | `pro` | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| GET | `/billing` | | `{ plan, status, configured, priceMinor, usdPriceMinor, currency, trialDays, currentPeriodEnd, trialEnd, cancelAtPeriodEnd, hasSubscription, provider, plans[] }` |
+| GET | `/billing` | | `{ plan, planName, status, configured, priceMinor, usdPriceMinor, currency, trialDays, currentPeriodEnd, trialEnd, accountTrialEndsAt, cancelAtPeriodEnd, suspended, hasSubscription, provider, plans[] }` |
 | POST | `/billing/checkout?plan=hobby\|pro` | | creates a Polar checkout session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/billing/portal` | | creates a Polar customer portal session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |
 
 Checkout sends `external_customer_id = <team id>`, `metadata.team_id`, `metadata.plan`, the
-account email, `customer_ip_address`, and `trial_interval=day` /
-`trial_interval_count=DP_POLAR_TRIAL_DAYS`. It uses the prices configured on the Polar product
-catalogue rather than an ad-hoc price override. Both Polar products are recurring monthly and
-carry INR plus a USD fallback. Polar uses the forwarded customer IP to choose INR for Indian
-customers and USD for other countries, falling back to the organization default currency.
-The selected product ID is stored by Polar, and the webhook falls back to it when metadata is
-missing.
+account email, and `customer_ip_address`. Polar has no trial configured here; the first month
+is charged immediately. It uses the prices configured on the Polar product catalogue rather
+than an ad-hoc price override. Both Polar products are recurring monthly and carry INR plus a
+USD fallback. Polar uses the forwarded customer IP to choose INR for Indian customers and USD
+for other countries, falling back to the organization default currency. The selected product
+ID is stored by Polar, and the webhook falls back to it when metadata is missing.
 
 Webhook verification follows Standard Webhooks: sign
 `<webhook-id>.<webhook-timestamp>.<raw body>` with HMAC-SHA256 and compare the base64 digest

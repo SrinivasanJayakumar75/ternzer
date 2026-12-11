@@ -136,6 +136,16 @@ public class ServiceRepo {
                 .param("t", teamId).query(Long.class).single();
     }
 
+    public Optional<UUID> teamId(UUID serviceId) {
+        return jdbc.sql("""
+                        select p.team_id from services s
+                        join environments e on e.id = s.environment_id
+                        join projects p on p.id = e.project_id
+                        where s.id = :id
+                        """)
+                .param("id", serviceId).query(UUID.class).optional();
+    }
+
     public List<ServiceEntity> listByTeam(UUID teamId) {
         return jdbc.sql("""
                         select s.* from services s

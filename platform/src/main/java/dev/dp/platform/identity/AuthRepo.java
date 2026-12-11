@@ -35,7 +35,11 @@ public class AuthRepo {
 
     private static final RowMapper<Team> TEAM = (rs, i) -> new Team(
             rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("plan"),
-            rs.getTimestamp("created_at").toInstant());
+            rs.getTimestamp("created_at").toInstant(),
+            rs.getTimestamp("trial_started_at") == null ? null : rs.getTimestamp("trial_started_at").toInstant(),
+            rs.getTimestamp("trial_ends_at") == null ? null : rs.getTimestamp("trial_ends_at").toInstant(),
+            rs.getBoolean("trial_used"),
+            rs.getTimestamp("suspended_at") == null ? null : rs.getTimestamp("suspended_at").toInstant());
 
     private static final RowMapper<Membership> MEMBERSHIP = (rs, i) -> new Membership(
             rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class),
@@ -176,6 +180,16 @@ public class AuthRepo {
                 .param("id", UUID.randomUUID()).param("n", name).query(TEAM).single();
     }
 
+    /** New self-service workspaces get the seven-day, two-service trial. */
+    public Team createTrialTeam(String name) {
+        return jdbc.sql("""
+                        insert into teams (id, name, plan, trial_started_at, trial_ends_at, trial_used)
+                        values (:id, :n, 'trial', now(), now() + interval '7 days', true)
+                        returning *
+                        """)
+                .param("id", UUID.randomUUID()).param("n", name).query(TEAM).single();
+    }
+
     public Optional<Team> findTeam(UUID id) {
         return jdbc.sql("select * from teams where id = :id").param("id", id).query(TEAM).optional();
     }
@@ -186,6 +200,40 @@ public class AuthRepo {
 
     public void updatePlan(UUID id, String plan) {
         jdbc.sql("update teams set plan = :p where id = :id").param("p", plan).param("id", id).update();
+    }
+
+    public void suspendTeam(UUID id) {
+        jdbc.sql("""
+                        update teams
+                        set plan = 'free', suspended_at = coalesce(suspended_at, now())
+                        where id = :id
+                        """)
+                .param("id", id).update();
+    }
+
+    public void activatePlan(UUID id, String plan) {
+        jdbc.sql("""
+                        update teams
+                        set plan = :p, suspended_at = null
+                        where id = :id
+                        """)
+                .param("p", plan).param("id", id).update();
+    }
+
+    public List<Team> findExpiredTrials(Instant now) {
+        return jdbc.sql("""
+                        select * from teams
+                        where plan = 'trial'
+                          and trial_ends_at is not null
+                          and trial_ends_at <= :now
+                          and suspended_at is null
+                        """)
+                .param("now", java.sql.Timestamp.from(now)).query(TEAM).list();
+    }
+
+    public List<Team> listSuspendedTeams() {
+        return jdbc.sql("select * from teams where suspended_at is not null")
+                .query(TEAM).list();
     }
 
     public Membership addMembership(UUID userId, UUID teamId, String role) {

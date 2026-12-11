@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
+import { api, Billing } from '../api';
 import { Icon } from './Icon';
 import { LogoMark } from './LogoMark';
 
@@ -33,6 +34,7 @@ export function AppShell() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [projectNames, setProjectNames] = useState<Record<string, string>>({});
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [billing, setBilling] = useState<Billing | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -60,9 +62,37 @@ export function AppShell() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!teamId) return;
+    let active = true;
+    const load = () => {
+      api.billing()
+        .then((value) => {
+          if (active) setBilling(value);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [teamId]);
+
   const membership = me?.teams.find((t) => t.team.id === teamId);
   const team = membership?.team;
-  const planLabel = team ? team.plan.charAt(0).toUpperCase() + team.plan.slice(1) : 'Free';
+  const planLabel = team
+    ? team.plan === 'trial'
+      ? 'Free trial'
+      : team.plan.charAt(0).toUpperCase() + team.plan.slice(1)
+    : 'Free';
+  const trialEnd = billing?.accountTrialEndsAt ? new Date(billing.accountTrialEndsAt) : null;
+  const trialDaysLeft = trialEnd
+    ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86_400_000))
+    : null;
+  const showTrialBanner = billing?.plan === 'trial' && !billing.suspended && trialDaysLeft !== null;
+  const showSuspendedBanner = !!billing?.suspended;
   const initials = (me?.user.name || me?.user.email || '?')
     .split(/[\s@._-]+/)
     .filter(Boolean)
@@ -269,6 +299,17 @@ export function AppShell() {
               </span>
             </div>
           </div>
+
+          {(showTrialBanner || showSuspendedBanner) && (
+            <div className={`trial-banner${showSuspendedBanner ? ' trial-banner-urgent' : ''}`}>
+              <span>
+                {showSuspendedBanner
+                  ? 'Your free trial has ended. Subscribe to restart your services.'
+                  : `Free trial: ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left. You can run up to 2 services.`}
+              </span>
+              <Link to="/billing">{showSuspendedBanner ? 'Subscribe now' : 'View plans'}</Link>
+            </div>
+          )}
 
           <main className="aws-main">
             <Outlet />

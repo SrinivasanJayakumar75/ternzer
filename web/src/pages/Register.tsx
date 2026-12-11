@@ -22,7 +22,7 @@ export default function Register() {
     api.publicConfig().then(setConfig).catch(() => undefined);
   }, []);
 
-  if (me) return <Navigate to={paidPlan ? '/billing' : '/app'} replace />;
+  if (me) return <Navigate to="/app" replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -30,16 +30,6 @@ export default function Register() {
     setBusy(true);
     try {
       signIn(await api.signup(name, email, password, teamName));
-      if (paidPlan) {
-        try {
-          const { url } = await api.startCheckout(paidPlan);
-          window.location.assign(url);
-          return;
-        } catch (checkoutError) {
-          navigate('/billing', { state: { checkoutError: errMsg(checkoutError) } });
-          return;
-        }
-      }
       navigate('/app');
     } catch (err) {
       setError(errMsg(err));
@@ -67,8 +57,8 @@ export default function Register() {
           <>
             {paidPlan && (
               <div className="alert" style={{ marginBottom: 14 }}>
-                Your workspace is created first, then we continue to Polar for the 7-day{' '}
-                {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} trial.
+                Your workspace starts with a 7-day trial and up to 2 services. You can subscribe to{' '}
+                {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} after the trial.
               </div>
             )}
             {error && <div className="alert alert-error">{error}</div>}
@@ -124,7 +114,7 @@ export default function Register() {
                 <span className="field-hint">You can invite teammates later.</span>
               </div>
               <button className="btn btn-primary btn-block" disabled={busy}>
-                {busy ? 'Creating…' : paidPlan ? 'Create account & start trial' : 'Create account'}
+                {busy ? 'Creating…' : 'Create account'}
               </button>
             </form>
 
@@ -135,9 +125,7 @@ export default function Register() {
                   {config?.googleEnabled && (
                     <a
                       className="btn btn-block"
-                      href={`/api/v1/auth/google/start?returnTo=${encodeURIComponent(
-                        paidPlan ? '/billing' : '/app',
-                      )}`}
+                      href={`/api/v1/auth/google/start?returnTo=${encodeURIComponent('/app')}`}
                     >
                       Sign up with Google
                     </a>
@@ -145,9 +133,7 @@ export default function Register() {
                   {config?.githubEnabled && (
                     <a
                       className="btn btn-block"
-                      href={`/api/v1/auth/github/start?mode=login&returnTo=${encodeURIComponent(
-                        paidPlan ? '/billing' : '/app',
-                      )}`}
+                      href={`/api/v1/auth/github/start?mode=login&returnTo=${encodeURIComponent('/app')}`}
                     >
                       Sign up with GitHub
                     </a>

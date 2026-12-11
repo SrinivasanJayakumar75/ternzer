@@ -4,6 +4,7 @@ import dev.dp.platform.builds.BuildExecutor;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.AuditLog;
 import dev.dp.platform.config.DpProperties;
+import dev.dp.platform.identity.AuthService;
 import dev.dp.platform.networking.Domain;
 import dev.dp.platform.networking.DomainService;
 import dev.dp.platform.runtime.DockerRuntime;
@@ -34,10 +35,11 @@ public class DeploymentOrchestrator {
     private final Runtime runtime;
     private final AuditLog audit;
     private final DpProperties props;
+    private final AuthService auth;
 
     public DeploymentOrchestrator(ServiceRepo services, DeploymentRepo deployments, InstanceRepo instances,
                                   DomainService domains, BuildExecutor buildExecutor, Runtime runtime,
-                                  AuditLog audit, DpProperties props) {
+                                  AuditLog audit, DpProperties props, AuthService auth) {
         this.services = services;
         this.deployments = deployments;
         this.instances = instances;
@@ -46,6 +48,7 @@ public class DeploymentOrchestrator {
         this.runtime = runtime;
         this.audit = audit;
         this.props = props;
+        this.auth = auth;
     }
 
     @Transactional
@@ -56,6 +59,7 @@ public class DeploymentOrchestrator {
     @Transactional
     public Deployment request(UUID serviceId, String reason, String imageOverride, String commitSha) {
         ServiceEntity s = services.find(serviceId).orElseThrow(() -> ApiException.notFound("service"));
+        services.teamId(serviceId).ifPresent(auth::assertNotSuspended);
         int seq = deployments.lockAndNextSeq(serviceId);
         Deployment d = new Deployment(
                 UUID.randomUUID(), serviceId, seq, "QUEUED",
@@ -79,6 +83,10 @@ public class DeploymentOrchestrator {
         ServiceEntity s = services.find(d.serviceId()).orElse(null);
         if (s == null) {
             deployments.fail(deploymentId, "service was deleted");
+            return;
+        }
+        if (services.teamId(s.id()).map(auth::isSuspended).orElse(false)) {
+            deployments.fail(deploymentId, "subscription required; the workspace is suspended");
             return;
         }
 
@@ -192,8 +200,11 @@ public class DeploymentOrchestrator {
         for (Deployment d : deployments.listActiveByService(serviceId)) {
             for (Instance i : instances.listByDeployment(d.id())) {
                 runtime.stopAndRemove(d.id(), i.containerId());
+                instances.setState(i.id(), "STOPPED");
             }
             deployments.stop(d.id());
+            audit.record("deployment", d.id(), "system", "deployment.stopped",
+                    Map.of("seq", d.seq(), "reason", "workspace suspended"));
         }
     }
 

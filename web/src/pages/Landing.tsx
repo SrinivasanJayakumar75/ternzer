@@ -30,9 +30,9 @@ const PRO_FEATURES = [
 export default function Landing() {
   const { me } = useAuth();
   const active = me?.teams.find((t) => t.team.id === me.activeTeamId)?.team;
-  const isPaid = !!active && active.plan !== 'free';
+  const isPaid = active?.plan === 'hobby' || active?.plan === 'pro';
   const primaryTo = me ? '/billing' : '/register?plan=hobby';
-  const primaryLabel = me ? (isPaid ? 'Manage billing' : 'Start free trial') : 'Start 7-day free trial';
+  const primaryLabel = me ? (isPaid ? 'Manage billing' : 'Subscribe') : 'Start 7-day free trial';
 
   return (
     <div className="mk-page">
@@ -392,10 +392,10 @@ export default function Landing() {
         <section className="mk-section mk-pricing-preview" id="pricing">
           <div className="mk-section-head mk-section-head-center">
             <span className="mk-kicker">Simple pricing</span>
-            <h2>Simple plans. Seven days free.</h2>
+            <h2>Start with a trial. Then pick a plan.</h2>
             <p>
-              Fixed monthly plans with clear resource caps, plus a custom option for dedicated
-              capacity. Predictable for you, safe for a single host.
+              New workspaces get 7 days and up to 2 services. After that, choose Hobby, Pro, or a
+              custom plan for dedicated capacity.
             </p>
           </div>
 
@@ -403,7 +403,7 @@ export default function Landing() {
             <article className="mk-plan">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Hobby</span>
-                <span className="mk-plan-badge">7 days free</span>
+                <span className="mk-plan-badge">Monthly</span>
               </div>
               <div className="mk-plan-price">
                 {priceLabel('hobby')} <span>/ month</span>
@@ -471,9 +471,9 @@ export default function Landing() {
             <details>
               <summary>What happens after the trial?</summary>
               <p>
-                Paid plans start at {priceLabel('hobby')}/month (Hobby) or {priceLabel('pro')}/month
-                (Pro), billed through Polar. You can cancel from the customer portal at any time.
-                Without an active subscription, the workspace falls back to the free plan.
+                After 7 days, the trial services stop. Subscribe to Hobby at {priceLabel('hobby')}
+                /month or Pro at {priceLabel('pro')}/month, billed through Polar. Subscriptions renew
+                monthly and can be cancelled from the customer portal.
               </p>
             </details>
             <details>

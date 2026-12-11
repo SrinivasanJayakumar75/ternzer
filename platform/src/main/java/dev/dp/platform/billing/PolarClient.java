@@ -59,12 +59,9 @@ public class PolarClient {
 
         // Use the product catalogue prices and let Polar choose the presentment
         // currency from the customer's IP. Do not force INR here; otherwise US,
-        // Australian, and Singapore customers are charged in INR.
-        if (polar.trialDays() > 0) {
-            body.put("allow_trial", true);
-            body.put("trial_interval", "day");
-            body.put("trial_interval_count", polar.trialDays());
-        }
+        // Australian, and Singapore customers are charged in INR. The seven-day
+        // trial is app-managed, so Polar must charge the first month immediately.
+        body.put("allow_trial", false);
 
         JsonNode result = post("/v1/checkouts/", body, "checkout");
         String url = result.path("url").asText(null);

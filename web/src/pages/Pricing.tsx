@@ -42,7 +42,7 @@ const COMPARE = [
   { label: 'Custom domains', free: '1', hobby: '3', pro: '20' },
   { label: 'CPU per service', free: '0.25 vCPU', hobby: '0.5 vCPU', pro: '2 vCPU' },
   { label: 'Memory per service', free: '512 MB', hobby: '1 GB', pro: '4 GB' },
-  { label: 'Free trial', free: '—', hobby: '7 days', pro: '7 days' },
+  { label: 'Workspace trial', free: '7 days / 2 services', hobby: '—', pro: '—' },
   { label: 'Hard caps, no surprise bills', free: 'Yes', hobby: 'Yes', pro: 'Yes' },
 ];
 
@@ -64,9 +64,9 @@ const INCLUDED = [
 export default function Pricing() {
   const { me } = useAuth();
   const active = me?.teams.find((t) => t.team.id === me.activeTeamId)?.team;
-  const isPaid = !!active && active.plan !== 'free';
+  const isPaid = active?.plan === 'hobby' || active?.plan === 'pro';
   const paidCta = (plan: 'hobby' | 'pro') => {
-    if (me) return isPaid ? 'Manage in billing' : 'Choose this plan';
+    if (me) return isPaid ? 'Manage in billing' : 'Subscribe';
     return 'Start 7-day free trial';
   };
 
@@ -97,7 +97,7 @@ export default function Pricing() {
             </a>
           </div>
           <div className="mk-price-note-row">
-            <span>7 days free on paid plans</span>
+            <span>7-day trial for new workspaces</span>
             <span>No per-seat pricing</span>
             <span>Hard caps, no overages</span>
           </div>
@@ -128,7 +128,7 @@ export default function Pricing() {
             <article className="mk-plan">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Hobby</span>
-                <span className="mk-plan-badge">7 days free</span>
+                <span className="mk-plan-badge">Monthly</span>
               </div>
               <div className="mk-plan-price">
                 {priceLabel('hobby')} <span>/ month</span>
@@ -246,9 +246,9 @@ export default function Pricing() {
             <details open>
               <summary>How does the 7-day trial work?</summary>
               <p>
-                Both paid plans start with a 7-day trial. When the trial ends, Polar charges the
-                selected plan monthly unless you cancel first. You can manage the subscription in the
-                Polar customer portal.
+                New workspaces get a 7-day trial with up to 2 services. When the trial ends, the
+                services stop until you subscribe. Subscribing charges the selected plan immediately,
+                then renews monthly. There is no second trial.
               </p>
             </details>
             <details>
@@ -296,11 +296,11 @@ export default function Pricing() {
             <div className="mk-cta-dots" />
             <div>
               <span className="mk-kicker mk-kicker-dark">Pick a plan, keep your evenings</span>
-              <h2>Start free. Grow when you need to.</h2>
-              <p>Every paid plan includes a 7-day trial and a friendly upgrade path.</p>
+              <h2>Start with a trial. Grow when you need to.</h2>
+              <p>New workspaces get 7 days and up to 2 services. Subscriptions are monthly.</p>
             </div>
             <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to={me ? '/billing' : '/register?plan=hobby'}>
-              {me ? 'Manage billing' : 'Start free trial'}
+              {me ? (isPaid ? 'Manage billing' : 'Subscribe') : 'Start free trial'}
               <span aria-hidden="true">→</span>
             </ConsoleLink>
           </div>

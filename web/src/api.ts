@@ -113,6 +113,7 @@ export type Plan = {
 };
 export type Billing = {
   plan: string;
+  planName: string;
   status: string;
   configured: boolean;
   priceMinor: number;
@@ -121,7 +122,9 @@ export type Billing = {
   trialDays: number;
   currentPeriodEnd?: string | null;
   trialEnd?: string | null;
+  accountTrialEndsAt?: string | null;
   cancelAtPeriodEnd: boolean;
+  suspended: boolean;
   hasSubscription: boolean;
   provider: string;
   plans: Plan[];

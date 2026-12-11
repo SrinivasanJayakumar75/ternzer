@@ -121,6 +121,19 @@ public class DeploymentRepo {
                 .param("s", serviceId).query(String.class).optional();
     }
 
+    /** Latest deployment that can be started again after a trial or billing suspension. */
+    public Optional<Deployment> latestRestartable(UUID serviceId) {
+        return jdbc.sql("""
+                        select * from deployments
+                        where service_id = :s
+                          and image_ref is not null
+                          and status in ('STOPPED', 'SUPERSEDED')
+                        order by seq desc
+                        limit 1
+                        """)
+                .param("s", serviceId).query(M).optional();
+    }
+
     public boolean hasInflight(UUID serviceId) {
         Long n = jdbc.sql("""
                         select count(*) from deployments

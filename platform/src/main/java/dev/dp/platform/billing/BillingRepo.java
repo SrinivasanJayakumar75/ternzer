@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,10 +20,11 @@ public class BillingRepo {
             Instant currentPeriodEnd,
             Instant trialEnd,
             boolean cancelAtPeriodEnd,
-            Instant updatedAt
+            Instant updatedAt,
+            Instant pastDueSince
     ) {
         public static BillingRow inactive(UUID teamId) {
-            return new BillingRow(teamId, "inactive", null, null, null, null, false, null);
+            return new BillingRow(teamId, "inactive", null, null, null, null, false, null, null);
         }
     }
 
@@ -34,7 +36,8 @@ public class BillingRepo {
             rs.getTimestamp("current_period_end") == null ? null : rs.getTimestamp("current_period_end").toInstant(),
             rs.getTimestamp("trial_end") == null ? null : rs.getTimestamp("trial_end").toInstant(),
             rs.getBoolean("cancel_at_period_end"),
-            rs.getTimestamp("updated_at").toInstant());
+            rs.getTimestamp("updated_at").toInstant(),
+            rs.getTimestamp("past_due_since") == null ? null : rs.getTimestamp("past_due_since").toInstant());
 
     private final JdbcClient jdbc;
 
@@ -54,12 +57,27 @@ public class BillingRepo {
                 .param("c", customerId).query(UUID.class).optional();
     }
 
+    public List<UUID> findPastDueBefore(Instant cutoff) {
+        return jdbc.sql("""
+                        select b.team_id from team_billing b
+                        join teams t on t.id = b.team_id
+                        where b.status = 'past_due'
+                          and b.past_due_since is not null
+                          and b.past_due_since <= :cutoff
+                          and t.suspended_at is null
+                        """)
+                .param("cutoff", java.sql.Timestamp.from(cutoff))
+                .query(UUID.class).list();
+    }
+
     public void upsert(UUID teamId, String status, String customerId, String subscriptionId,
                        Instant currentPeriodEnd, Instant trialEnd, boolean cancelAtPeriodEnd) {
         jdbc.sql("""
                         insert into team_billing (team_id, status, polar_customer_id, polar_subscription_id,
-                                                  current_period_end, trial_end, cancel_at_period_end, updated_at)
-                        values (:t, :st, :cust, :sub, :period, :trial, :cancel, now())
+                                                  current_period_end, trial_end, cancel_at_period_end,
+                                                  past_due_since, updated_at)
+                        values (:t, :st, :cust, :sub, :period, :trial, :cancel,
+                                case when :st = 'past_due' then now() else null end, now())
                         on conflict (team_id) do update set
                           status = excluded.status,
                           polar_customer_id = coalesce(excluded.polar_customer_id, team_billing.polar_customer_id),
@@ -67,6 +85,11 @@ public class BillingRepo {
                           current_period_end = excluded.current_period_end,
                           trial_end = excluded.trial_end,
                           cancel_at_period_end = excluded.cancel_at_period_end,
+                          past_due_since = case
+                            when excluded.status = 'past_due'
+                              then coalesce(team_billing.past_due_since, now())
+                            else null
+                          end,
                           updated_at = now()
                         """)
                 .param("t", teamId)

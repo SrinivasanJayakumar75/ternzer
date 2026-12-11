@@ -29,7 +29,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | Per-team API tokens, revocation, last-used tracking | ✅ |
 | Multi-tenant isolation: every resource is scoped by team | ✅ |
 | Fixed plan caps with workspace CPU/RAM enforcement (Free, Hobby, Pro) | ✅ |
-| Polar billing: Hobby ₹385/month and Pro ₹1,795/month, 7-day free trial | ✅ |
+| Polar billing: Hobby ?385/month and Pro ?1,795/month, app-managed 7-day trial | ? |
 | Modern light landing page with product preview, pricing, FAQ and trial CTA | ✅ |
 | React dashboard: projects, services, deployments, variables, domains, logs | ✅ |
 | Members, tokens, usage, billing pages | ✅ |
@@ -390,7 +390,7 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_POLAR_SERVER` | `https://api.polar.sh` | Use `https://sandbox-api.polar.sh` to test |
 | `DP_POLAR_SUCCESS_URL` | `http://localhost:3000/billing?checkout_id={CHECKOUT_ID}` | Checkout return URL |
 | `DP_POLAR_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Back link in the Polar portal |
-| `DP_POLAR_TRIAL_DAYS` | `7` | Trial length sent on checkout |
+| `DP_POLAR_TRIAL_DAYS` | `7` | App-managed trial length shown in the UI; Polar trial is disabled |
 | `DP_POLAR_PRICE_MINOR` | `179500` | Pro INR reference price; checkout uses the Polar product catalogue |
 | `DP_POLAR_HOBBY_PRICE_MINOR` | `38500` | Hobby INR reference price; checkout uses the Polar product catalogue |
 | `DP_POLAR_USD_PRICE_MINOR` | `2199` | Pro USD fallback price used by the Polar setup script |
@@ -407,7 +407,7 @@ The launch pricing is deliberately flat so a single VPS cannot be oversold by on
 | Hobby | ₹385/month | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
 | Pro | ₹1,795/month | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
 
-Both paid plans include a **7-day free trial**. Workspace CPU/RAM caps are enforced when a
+New workspaces get a **7-day trial** with **1 project, 2 services, 0.5 vCPU, 1 GB RAM, and 1 domain**. When the trial ends, services stop until the workspace subscribes. Paid plans are billed monthly from the day of subscription; there is no second trial. Workspace CPU/RAM caps are enforced when a
 service is created or resized; the per-service cap prevents one container from consuming the
 whole workspace. Polar is the merchant of record. Indian customers are charged INR; other
 countries fall back to the product's USD price, selected by Polar from the customer IP.

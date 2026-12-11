@@ -49,12 +49,18 @@ public class InstanceRepo {
                 .param("d", deploymentId).query(M).list();
     }
 
-    /** Instances belonging to deployments that are currently serving traffic. */
+    /** Instances belonging to active, non-suspended deployments. */
     public List<Instance> listServing() {
         return jdbc.sql("""
                         select i.* from instances i
                         join deployments d on d.id = i.deployment_id
-                        where d.status = 'ACTIVE' and i.state in ('RUNNING', 'CRASHED')
+                        join services s on s.id = d.service_id
+                        join environments e on e.id = s.environment_id
+                        join projects p on p.id = e.project_id
+                        join teams t on t.id = p.team_id
+                        where d.status = 'ACTIVE'
+                          and i.state in ('RUNNING', 'CRASHED')
+                          and t.suspended_at is null
                         """)
                 .query(M).list();
     }

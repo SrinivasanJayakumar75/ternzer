@@ -34,6 +34,13 @@ public final class PlanLimits {
             0.25, 512,
             1);
 
+    public static final Limits TRIAL = new Limits(
+            "trial", "Free trial", 0L, 0L,
+            1, 2,
+            0.5, 1024,
+            0.25, 512,
+            1);
+
     public static final Limits HOBBY = new Limits(
             "hobby", "Hobby", 38_500L, 499L,
             10, 10,
@@ -48,7 +55,7 @@ public final class PlanLimits {
             2.0, 4096,
             20);
 
-    private static final List<Limits> ALL = List.of(FREE, HOBBY, PRO);
+    private static final List<Limits> ALL = List.of(FREE, TRIAL, HOBBY, PRO);
     private static final List<Limits> PAID = List.of(HOBBY, PRO);
 
     private PlanLimits() {
@@ -64,6 +71,7 @@ public final class PlanLimits {
 
     public static Limits forPlan(String plan) {
         if (plan == null || plan.isBlank() || "free".equalsIgnoreCase(plan)) return FREE;
+        if ("trial".equalsIgnoreCase(plan)) return TRIAL;
         if ("hobby".equalsIgnoreCase(plan)) return HOBBY;
         return PRO;
     }

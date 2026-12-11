@@ -48,7 +48,7 @@ public class AuthService {
 
         User user = repo.createUser(email, name, Passwords.hash(password));
         String tname = teamName == null || teamName.isBlank() ? name.trim() + "'s team" : teamName.trim();
-        Team team = repo.createTeam(tname);
+        Team team = repo.createTrialTeam(tname);
         repo.addMembership(user.id(), team.id(), "OWNER");
         var project = projects.create(team.id(), "my-app", "my-app-" + UUID.randomUUID().toString().substring(0, 6));
         projects.createEnvironment(project.id(), "production", "PRODUCTION");
@@ -97,7 +97,7 @@ public class AuthService {
             String displayName = name == null || name.isBlank() ? login : name.trim();
             user = repo.createUser(normalizedEmail, displayName, Passwords.hash(Passwords.randomToken("gh_")));
             String teamName = displayName + "'s team";
-            Team team = repo.createTeam(teamName);
+            Team team = repo.createTrialTeam(teamName);
             repo.addMembership(user.id(), team.id(), "OWNER");
             var project = projects.create(team.id(), "my-app",
                     "my-app-" + UUID.randomUUID().toString().substring(0, 6));
@@ -142,7 +142,7 @@ public class AuthService {
             if (displayName.isBlank()) displayName = "Google user";
             user = repo.createUser(normalizedEmail, displayName, Passwords.hash(Passwords.randomToken("gg_")));
             String teamName = displayName + "'s team";
-            Team team = repo.createTeam(teamName);
+            Team team = repo.createTrialTeam(teamName);
             repo.addMembership(user.id(), team.id(), "OWNER");
             var project = projects.create(team.id(), "my-app",
                     "my-app-" + UUID.randomUUID().toString().substring(0, 6));
@@ -267,6 +267,16 @@ public class AuthService {
             repo.findTeam(m.teamId()).ifPresent(t -> teams.add(new TeamRef(t, m.role())));
         }
         return new Me(user, teams, principal.teamId());
+    }
+
+    public boolean isSuspended(UUID teamId) {
+        return repo.findTeam(teamId).map(t -> t.suspendedAt() != null).orElse(false);
+    }
+
+    public void assertNotSuspended(UUID teamId) {
+        if (isSuspended(teamId)) {
+            throw new ApiException(402, "Your free trial has ended. Subscribe to continue deploying.");
+        }
     }
 
     public void requireRole(AuthPrincipal principal, String... roles) {

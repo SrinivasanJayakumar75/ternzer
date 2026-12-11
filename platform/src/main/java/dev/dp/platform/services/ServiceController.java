@@ -120,6 +120,7 @@ public class ServiceController {
         if (body.environmentId() == null) throw ApiException.badRequest("environmentId is required");
         if (body.name() == null || body.name().isBlank()) throw ApiException.badRequest("name is required");
         tenancy.assertEnvironment(body.environmentId());
+        auth.assertNotSuspended(tenancy.teamId());
         var usage = auth.usage(tenancy.teamId());
         if (usage.services() >= usage.serviceLimit()) {
             throw ApiException.conflict("service limit reached (" + usage.serviceLimit() + " on the "

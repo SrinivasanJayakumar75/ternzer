@@ -55,8 +55,9 @@ export default function Terms() {
             <>
               <p>
                 Ternzer offers a Free plan, paid Hobby and Pro plans, and custom arrangements for
-                dedicated capacity. Self-serve paid plans include a 7-day trial unless stated
-                otherwise. At the end of the trial, the selected plan renews monthly at the listed
+                dedicated capacity. New workspaces receive a one-time 7-day trial with up to 2
+                services. When the trial ends, services stop until a paid subscription is active.
+                Subscriptions are charged immediately when started and renew monthly at the listed
                 price unless you cancel before renewal.
               </p>
               <ul>
