@@ -251,6 +251,97 @@ NODE_ENV=production`}</Code>
     ),
   },
   {
+    id: 'connect-database',
+    title: 'Connect a database to your backend',
+    body: (
+      <>
+        <p>
+          Use the database&apos;s <strong>internal hostname</strong> and internal port. Open the
+          database service page to copy them, then open its <strong>Environment variables</strong>{' '}
+          to copy the generated database name, user, and password.
+        </p>
+        <p>PostgreSQL example:</p>
+        <Code>{`DATABASE_URL=postgresql://ternzer:PASSWORD@dp-svc-xxxxxxxxxxxx:5432/app`}</Code>
+        <p>MySQL example:</p>
+        <Code>{`DATABASE_URL=mysql://ternzer:PASSWORD@dp-svc-xxxxxxxxxxxx:3306/app`}</Code>
+        <p>
+          Add that variable to your backend service under <strong>Environment variables</strong>,
+          then redeploy the backend. Do not use <code>localhost</code>; that points at the backend
+          container itself.
+        </p>
+        <p>Framework examples:</p>
+        <ul>
+          <li>
+            <strong>Node.js / Prisma:</strong> read <code>process.env.DATABASE_URL</code>.
+          </li>
+          <li>
+            <strong>Spring Boot:</strong> set <code>SPRING_DATASOURCE_URL</code>,{' '}
+            <code>SPRING_DATASOURCE_USERNAME</code>, and <code>SPRING_DATASOURCE_PASSWORD</code>.
+          </li>
+          <li>
+            <strong>Django:</strong> read <code>DB_HOST</code>, <code>DB_PORT</code>,{' '}
+            <code>DB_NAME</code>, <code>DB_USER</code>, and <code>DB_PASSWORD</code>.
+          </li>
+          <li>
+            <strong>Laravel:</strong> set <code>DB_HOST</code>, <code>DB_PORT</code>,{' '}
+            <code>DB_DATABASE</code>, <code>DB_USERNAME</code>, and <code>DB_PASSWORD</code>.
+          </li>
+        </ul>
+        <Code>{`# Spring Boot
+SPRING_DATASOURCE_URL=jdbc:postgresql://dp-svc-xxxxxxxxxxxx:5432/app
+SPRING_DATASOURCE_USERNAME=ternzer
+SPRING_DATASOURCE_PASSWORD=your-password`}</Code>
+        <p>
+          If your backend runs outside Ternzer, it cannot resolve the internal hostname. Enable a
+          TCP exposure for the database, use the VPS public IP and assigned port, and open that port
+          in the firewall. Public database exposure is risky; prefer a backend on Ternzer, an SSH
+          tunnel, or a private network.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'connect-frontend',
+    title: 'Connect your backend to your frontend',
+    body: (
+      <>
+        <p>
+          A browser cannot resolve Ternzer internal hostnames. The backend must have a public HTTPS
+          URL before a frontend can call it. Deploy the backend as a public service, set its
+          container port, add a domain, and copy the resulting URL.
+        </p>
+        <p>For a Vite or React frontend:</p>
+        <Code>{`# .env
+VITE_API_URL=https://api.example.com`}</Code>
+        <Code>{`const apiUrl = import.meta.env.VITE_API_URL;
+const response = await fetch(apiUrl + '/api/health');`}</Code>
+        <p>
+          For Next.js, use <code>NEXT_PUBLIC_API_URL</code>. For other frameworks, use the public
+          backend URL in their environment configuration.
+        </p>
+        <p>
+          If the frontend and backend are on different origins, the backend must allow the frontend
+          origin with CORS. Do not use <code>*</code> when cookies are involved.
+        </p>
+        <Code>{`// Express
+app.use(cors({
+  origin: 'https://app.example.com',
+  credentials: true,
+}));`}</Code>
+        <p>
+          Same-origin is simpler and avoids CORS: serve the frontend and proxy <code>/api</code> to
+          the backend from the same host. The Ternzer marketing site uses this pattern with a Vercel
+          rewrite to the console API.
+        </p>
+        <p>
+          If the backend is private, the browser cannot reach it. Make it public, or add a public
+          backend/BFF that proxies the private service. Always use HTTPS for both sides; an HTTPS
+          frontend cannot call an HTTP backend without a mixed-content error.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'workers',
     title: 'Background workers',
     body: (
