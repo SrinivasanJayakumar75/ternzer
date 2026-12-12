@@ -21,15 +21,16 @@ public interface Runtime {
      *             (run, health check, route) must use the same value or the cutover breaks.
      */
     String create(ServiceEntity service, Deployment deployment, Map<String, String> env,
-                  List<Volume> volumes, List<Domain> domains, String image, int port);
+                  List<Volume> volumes, List<Domain> domains, String image, int port, String network);
 
-    void awaitHealthy(ServiceEntity service, String containerId, int port);
+    void awaitHealthy(ServiceEntity service, String containerId, int port, String network);
 
     /**
-     * Called only after the new container is healthy. Joins the public network and
-     * publishes its route, which is what makes the cutover zero-downtime.
+     * Called only after the new container is healthy. Publishes its route, which is what
+     * makes the cutover zero-downtime.
      */
-    void attach(ServiceEntity service, Deployment deployment, String containerId, List<Domain> domains, int port);
+    void attach(ServiceEntity service, Deployment deployment, String containerId, List<Domain> domains, int port,
+                String network);
 
     void stopAndRemove(UUID deploymentId, String containerId);
 
@@ -45,4 +46,19 @@ public interface Runtime {
     void ensureImage(String image);
 
     void ensureNetworks();
+
+    /** Deterministic per-team Docker network name. */
+    String teamNetwork(UUID teamId);
+
+    /** Removes a platform-built image. Shared image services are not touched. */
+    void removeImage(String image);
+
+    /** Removes a persistent service volume. */
+    void removeVolume(String name);
+
+    /** Deletes a tenant network once its last customer container is gone. */
+    void pruneTeamNetwork(String network);
+
+    /** Removes every container labelled for a service, including orphans from interrupted rollouts. */
+    void removeServiceContainers(UUID serviceId);
 }

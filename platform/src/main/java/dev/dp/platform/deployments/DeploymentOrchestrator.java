@@ -17,6 +17,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +94,9 @@ public class DeploymentOrchestrator {
 
         String image = d.imageRef();
         try {
+            UUID teamId = services.teamId(s.id())
+                    .orElseThrow(() -> new IllegalStateException("service has no owning workspace"));
+            String network = runtime.teamNetwork(teamId);
             if (s.isGit()) {
                 deployments.markStarted(deploymentId, "BUILDING");
                 var built = buildExecutor.build(s, d);
@@ -129,20 +134,25 @@ public class DeploymentOrchestrator {
                 stopActiveForTcpCutover(s);
             }
 
-            String containerId = runtime.create(s, d, env, volumes, hosts, image, port);
+            // The service may have been deleted while a build was running.
+            if (services.find(s.id()).isEmpty()) {
+                deployments.fail(deploymentId, "service was deleted during the deployment");
+                return;
+            }
+            String containerId = runtime.create(s, d, env, volumes, hosts, image, port, network);
             String containerName = DockerRuntime.containerName(s, d);
             Instance instance = instances.create(new Instance(
                     UUID.randomUUID(), deploymentId, containerId, containerName, "STARTING",
                     null, port, 0, Instant.now(), Instant.now()));
 
             deployments.setStatus(deploymentId, "STARTING");
-            runtime.awaitHealthy(s, containerId, port);
+            runtime.awaitHealthy(s, containerId, port, network);
             deployments.markReady(deploymentId, "HEALTHY");
             instances.setState(instance.id(), "RUNNING");
 
-            // Zero-downtime cutover: the new container only joins the public network
-            // once it is healthy, then the predecessors are drained and removed.
-            runtime.attach(s, d, containerId, hosts, port);
+            // Zero-downtime cutover: the new container is already on the tenant network
+            // and behind Traefik; only after it is healthy are predecessors drained.
+            runtime.attach(s, d, containerId, hosts, port, network);
             for (Deployment old : deployments.listActiveByService(s.id())) {
                 for (Instance oi : instances.listByDeployment(old.id())) {
                     runtime.stopAndRemove(old.id(), oi.containerId());
@@ -205,6 +215,85 @@ public class DeploymentOrchestrator {
             deployments.stop(d.id());
             audit.record("deployment", d.id(), "system", "deployment.stopped",
                     Map.of("seq", d.seq(), "reason", "workspace suspended"));
+        }
+    }
+
+    /**
+     * Deletes a service and everything it owns: containers, Traefik routes, persistent
+     * volumes, platform-built images and build logs. Referenced upstream images are
+     * left alone. The tenant network is removed once its last container is gone.
+     */
+    public void destroy(UUID serviceId) {
+        ServiceEntity s = services.find(serviceId).orElse(null);
+        if (s == null) return;
+        UUID teamId = services.teamId(serviceId).orElse(null);
+        String network = teamId == null ? null : runtime.teamNetwork(teamId);
+
+        // Remove every container by its service label: one Docker query catches ACTIVE,
+        // superseded and orphaned containers from an interrupted rollout.
+        try {
+            runtime.removeServiceContainers(serviceId);
+        } catch (Exception e) {
+            log.warn("cleanup of containers for {} failed: {}", serviceId, e.getMessage());
+        }
+
+        // Routes are files, so delete them across the whole history without touching Docker.
+        List<Deployment> history = deployments.listByService(serviceId, 10_000);
+        for (Deployment d : history) {
+            runtime.stopAndRemove(d.id(), null);
+            try {
+                Files.deleteIfExists(Path.of(props.dataDir(), "logs", d.id() + ".log"));
+                deleteRecursively(Path.of(props.dataDir(), "builds", d.id().toString()));
+            } catch (Exception e) {
+                log.warn("cleanup of build files for {} failed: {}", d.id(), e.getMessage());
+            }
+        }
+
+        for (Volume v : services.listVolumes(serviceId)) {
+            try {
+                runtime.removeVolume(DockerRuntime.volumeName(s, v));
+            } catch (Exception e) {
+                log.warn("cleanup of volume {} failed: {}", v.name(), e.getMessage());
+            }
+        }
+
+        java.util.Set<String> images = new java.util.LinkedHashSet<>();
+        for (Deployment d : history) {
+            if (d.imageRef() != null && !d.imageRef().isBlank()) images.add(d.imageRef());
+        }
+        for (String image : images) {
+            try {
+                runtime.removeImage(image);
+            } catch (Exception e) {
+                log.warn("cleanup of image {} failed: {}", image, e.getMessage());
+            }
+        }
+
+        audit.record("service", serviceId, "api", "service.deleted",
+                Map.of("service", s.name(), "environment", s.environmentId().toString()));
+        services.delete(serviceId);
+        if (network != null) runtime.pruneTeamNetwork(network);
+    }
+
+    /** Removes one configured volume and its Docker volume. */
+    public void deleteVolume(UUID serviceId, UUID volumeId) {
+        ServiceEntity s = services.find(serviceId).orElseThrow(() -> ApiException.notFound("service"));
+        Volume v = services.findVolume(serviceId, volumeId).orElseThrow(() -> ApiException.notFound("volume"));
+        runtime.removeVolume(DockerRuntime.volumeName(s, v));
+        services.deleteVolume(volumeId);
+        audit.record("service", serviceId, "api", "volume.deleted", Map.of("volume", v.name()));
+    }
+
+    private static void deleteRecursively(Path dir) throws java.io.IOException {
+        if (!Files.exists(dir)) return;
+        try (var paths = Files.walk(dir)) {
+            paths.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (java.io.IOException ignored) {
+                    // best effort
+                }
+            });
         }
     }
 

@@ -321,12 +321,41 @@ Do not prune volumes unless you have verified off-host backups.
 Do not enable `DP_SIGNUP_ENABLED=true` until all of these are true:
 
 - Customer builds are isolated from the host Docker socket.
-- Customer runtimes are isolated from each other and the control plane.
+- Every existing service has been redeployed onto its `dp-team-*` network, so no
+  pre-upgrade containers remain on `dp-apps`/`dp-probe`.
 - Password signups have email verification.
 - Backups are copied off-host and restores are tested.
 - External uptime, disk, and error alerting is active.
 - Polar checkout and webhooks are tested with live credentials.
 - Privacy Policy and Terms of Service have legal review.
+
+## 12. Tenant networks and permanent deletion
+
+Each workspace gets a deterministic Docker network named `dp-team-<id>`. Customer
+containers join only that network. The API and worker stay on `control` and never join a
+tenant network; only Traefik is attached dynamically so it can route public hostnames.
+
+Health checks run in a disposable `curlimages/curl` or `busybox` container on the tenant
+network. Pre-pull both helpers so the first deployment does not wait on a registry:
+
+```bash
+docker pull curlimages/curl:8.12.1
+docker pull busybox:1.36
+```
+
+Deploying this change does not migrate containers that are already running. Containers
+created before the upgrade stay on `dp-apps`/`dp-probe` until they are redeployed. Redeploy
+every existing service once (Dashboard → service → Deploy) to move it onto its team network.
+After the API/worker are recreated, old containers also lose their path to the control
+plane, but they can still reach each other until they are redeployed.
+
+Deleting a service now removes its containers, Traefik routes, Docker volumes, platform-built
+images and build logs. Deleting a project performs the same cleanup for every service before
+the project row is removed. Custom domains pointing at the service must be removed at the
+customer's DNS provider; their database rows are deleted with the service.
+
+If Traefik is recreated without restarting the API, it loses its tenant-network attachments.
+Each new deployment reattaches it, and restarting `api` reattaches all known tenant networks.
 
 ## Troubleshooting
 

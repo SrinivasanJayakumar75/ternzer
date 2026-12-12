@@ -288,6 +288,11 @@ public class ServiceRepo {
                 .query(VOLUME).single();
     }
 
+    public Optional<Volume> findVolume(UUID serviceId, UUID id) {
+        return jdbc.sql("select * from volumes where id = :id and service_id = :s")
+                .param("id", id).param("s", serviceId).query(VOLUME).optional();
+    }
+
     public void deleteVolume(UUID id) {
         jdbc.sql("delete from volumes where id = :id").param("id", id).update();
     }

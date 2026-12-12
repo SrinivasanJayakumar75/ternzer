@@ -322,8 +322,7 @@ public class ServiceController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         load(id);
-        orchestrator.stopAll(id);
-        repo.delete(id);
+        orchestrator.destroy(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -377,7 +376,8 @@ public class ServiceController {
 
     @DeleteMapping("/{id}/volumes/{volumeId}")
     public ResponseEntity<Void> deleteVolume(@PathVariable UUID id, @PathVariable UUID volumeId) {
-        repo.deleteVolume(volumeId);
+        load(id);
+        orchestrator.deleteVolume(id, volumeId);
         return ResponseEntity.noContent().build();
     }
 
