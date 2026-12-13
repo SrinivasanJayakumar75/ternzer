@@ -96,6 +96,8 @@ dp:
     currency: ${DP_POLAR_CURRENCY:inr}
     hobby-product-id: ${DP_POLAR_HOBBY_PRODUCT_ID:}
     hobby-price-minor: ${DP_POLAR_HOBBY_PRICE_MINOR:38500}
+    yearly-product-id: ${DP_POLAR_YEARLY_PRODUCT_ID:}
+    hobby-yearly-product-id: ${DP_POLAR_HOBBY_YEARLY_PRODUCT_ID:}
 
 logging:
   level:

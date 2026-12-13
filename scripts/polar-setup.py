@@ -7,9 +7,13 @@ Usage (on the VPS, from the project root):
 It reads .env, uses DP_POLAR_ACCESS_TOKEN, and writes these keys back:
     DP_POLAR_HOBBY_PRODUCT_ID
     DP_POLAR_PRODUCT_ID
+    DP_POLAR_HOBBY_YEARLY_PRODUCT_ID
+    DP_POLAR_YEARLY_PRODUCT_ID
     DP_POLAR_WEBHOOK_SECRET
     DP_POLAR_PRICE_MINOR
     DP_POLAR_HOBBY_PRICE_MINOR
+    DP_POLAR_YEARLY_PRICE_MINOR
+    DP_POLAR_HOBBY_YEARLY_PRICE_MINOR
     DP_POLAR_CURRENCY
 
 The script is idempotent: run it again after changing prices or event settings.
@@ -37,23 +41,47 @@ USER_AGENT = "Ternzer-Polar-Setup/1.0"
 PLANS = (
     {
         "plan": "hobby",
+        "interval": "month",
         "name": "Ternzer Hobby",
         "amount": 38_500,
-        "fallback_amount": 499,
+        "fallback_amount": 399,
         "id_key": "DP_POLAR_HOBBY_PRODUCT_ID",
         "price_key": "DP_POLAR_HOBBY_PRICE_MINOR",
         "fallback_key": "DP_POLAR_HOBBY_USD_PRICE_MINOR",
-        "description": "For side projects and small apps that still need real deploys.",
+        "description": "For side projects and small apps that still need real deploys. Billed monthly.",
     },
     {
         "plan": "pro",
+        "interval": "month",
         "name": "Ternzer Pro",
         "amount": 179_500,
-        "fallback_amount": 2_199,
+        "fallback_amount": 1_799,
         "id_key": "DP_POLAR_PRODUCT_ID",
         "price_key": "DP_POLAR_PRICE_MINOR",
         "fallback_key": "DP_POLAR_USD_PRICE_MINOR",
-        "description": "For teams shipping production apps, databases, and services every day.",
+        "description": "For teams shipping production apps, databases, and services every day. Billed monthly.",
+    },
+    {
+        "plan": "hobby",
+        "interval": "year",
+        "name": "Ternzer Hobby (Yearly)",
+        "amount": 462_000,
+        "fallback_amount": 4_788,
+        "id_key": "DP_POLAR_HOBBY_YEARLY_PRODUCT_ID",
+        "price_key": "DP_POLAR_HOBBY_YEARLY_PRICE_MINOR",
+        "fallback_key": "DP_POLAR_HOBBY_YEARLY_USD_PRICE_MINOR",
+        "description": "For side projects and small apps that still need real deploys. Billed yearly.",
+    },
+    {
+        "plan": "pro",
+        "interval": "year",
+        "name": "Ternzer Pro (Yearly)",
+        "amount": 2_154_000,
+        "fallback_amount": 21_588,
+        "id_key": "DP_POLAR_YEARLY_PRODUCT_ID",
+        "price_key": "DP_POLAR_YEARLY_PRICE_MINOR",
+        "fallback_key": "DP_POLAR_YEARLY_USD_PRICE_MINOR",
+        "description": "For teams shipping production apps, databases, and services every day. Billed yearly.",
     },
 )
 
@@ -203,10 +231,13 @@ def product_payload(plan: dict[str, Any], currency: str, create: bool) -> dict[s
         "description": plan["description"],
         "visibility": "public",
         "prices": prices,
-        "metadata": {"ternzer_plan": plan["plan"]},
+        "metadata": {
+            "ternzer_plan": plan["plan"],
+            "ternzer_interval": plan["interval"],
+        },
     }
     if create:
-        payload["recurring_interval"] = "month"
+        payload["recurring_interval"] = plan["interval"]
         payload["recurring_interval_count"] = 1
     return payload
 
@@ -216,7 +247,10 @@ def find_product(
 ) -> dict[str, Any] | None:
     for product in products:
         metadata = product.get("metadata") or {}
-        if str(metadata.get("ternzer_plan", "")).lower() == plan["plan"]:
+        same_plan = str(metadata.get("ternzer_plan", "")).lower() == plan["plan"]
+        # Products created before yearly billing have no interval metadata; they are monthly.
+        interval = str(metadata.get("ternzer_interval") or "month").lower()
+        if same_plan and interval == plan["interval"]:
             return product
     for product in products:
         if str(product.get("name", "")).strip().lower() == plan["name"].lower():
@@ -230,15 +264,24 @@ def ensure_product(
     configured_id = values.get(plan["id_key"], "").strip()
     if configured_id:
         try:
-            product = api(
-                "PATCH",
-                f"/v1/products/{configured_id}",
-                token,
-                base,
-                body=product_payload(plan, currency, create=False),
-            )
-            print(f"{plan['name']}: updated product {product['id']}")
-            return product["id"]
+            existing_product = api("GET", f"/v1/products/{configured_id}", token, base)
+            existing_interval = str(existing_product.get("recurring_interval") or "month").lower()
+            if existing_interval != plan["interval"]:
+                print(
+                    f"{plan['name']}: configured product {configured_id} is billed "
+                    f"{existing_interval}, expected {plan['interval']}; searching for the right product"
+                )
+                configured_id = ""
+            else:
+                product = api(
+                    "PATCH",
+                    f"/v1/products/{configured_id}",
+                    token,
+                    base,
+                    body=product_payload(plan, currency, create=False),
+                )
+                print(f"{plan['name']}: updated product {product['id']}")
+                return product["id"]
         except PolarError as error:
             if error.status != 404:
                 raise
@@ -365,6 +408,7 @@ def main() -> None:
     print("Polar configuration written to .env:")
     for plan in plans:
         print(f"  {plan['id_key']}={updates[plan['id_key']]}")
+        print(f"  {plan['price_key']}={updates[plan['price_key']]}")
         print(f"  {plan['fallback_key']}={updates[plan['fallback_key']]}")
     print(f"  DP_POLAR_WEBHOOK_URL={webhook_url}")
     print(f"  DP_POLAR_WEBHOOK_SECRET=<written, {len(secret)} characters>")

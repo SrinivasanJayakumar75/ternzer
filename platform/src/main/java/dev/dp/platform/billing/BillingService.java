@@ -28,12 +28,15 @@ public class BillingService {
             String name,
             long priceMinor,
             long usdPriceMinor,
+            long yearlyPriceMinor,
+            long yearlyUsdPriceMinor,
             int projectLimit,
             int serviceLimit,
             double cpuLimit,
             int memoryMb,
             int domainLimit,
-            boolean available
+            boolean available,
+            boolean yearlyAvailable
     ) {
     }
 
@@ -44,6 +47,7 @@ public class BillingService {
             boolean configured,
             long priceMinor,
             long usdPriceMinor,
+            String interval,
             String currency,
             int trialDays,
             Instant currentPeriodEnd,
@@ -77,26 +81,31 @@ public class BillingService {
         BillingRepo.BillingRow row = repo.find(teamId);
         DpProperties.Polar p = props.polar();
         PlanLimits.Limits current = PlanLimits.forPlan(team.plan());
+        String interval = DpProperties.Polar.normalizeInterval(row.billingInterval());
         List<PlanView> plans = PlanLimits.all().stream()
                 .map(plan -> new PlanView(
                         plan.id(),
                         plan.name(),
                         plan.priceMinor(),
                         plan.usdPriceMinor(),
+                        plan.yearlyPriceMinor(),
+                        plan.yearlyUsdPriceMinor(),
                         plan.projectLimit(),
                         plan.serviceLimit(),
                         plan.teamCpuLimit(),
                         plan.teamMemoryLimitMb(),
                         plan.domainLimit(),
-                        plan.paid() && p.configured() && p.checkoutConfigured(plan.id())))
+                        plan.paid() && p.configured() && p.checkoutConfigured(plan.id(), "month"),
+                        plan.paid() && p.configured() && p.checkoutConfigured(plan.id(), "year")))
                 .toList();
         return new BillingView(
                 team.plan(),
                 current.name(),
                 row.status(),
                 p.configured(),
-                current.priceMinor(),
-                current.usdPriceMinor(),
+                current.priceFor(interval),
+                current.usdPriceFor(interval),
+                interval,
                 p.currency(),
                 p.trialDays(),
                 row.currentPeriodEnd(),
@@ -109,15 +118,18 @@ public class BillingService {
                 plans);
     }
 
-    public String startCheckout(AuthPrincipal principal, String requestedPlan, String clientIp) {
+    public String startCheckout(AuthPrincipal principal, String requestedPlan, String requestedInterval,
+                                String clientIp) {
         String plan = requestedPlan == null || requestedPlan.isBlank()
                 ? "pro" : requestedPlan.trim().toLowerCase();
+        String interval = DpProperties.Polar.normalizeInterval(requestedInterval);
         if (!PlanLimits.isPaid(plan)) {
             throw ApiException.badRequest("choose a paid plan: hobby or pro");
         }
-        if (!props.polar().configured() || !props.polar().checkoutConfigured(plan)) {
+        if (!props.polar().configured() || !props.polar().checkoutConfigured(plan, interval)) {
             throw new ApiException(503, "Billing is not configured for the " + plan
-                    + " plan. Set DP_POLAR_ACCESS_TOKEN, the matching Polar product id, "
+                    + " plan billed " + ("year".equals(interval) ? "yearly" : "monthly")
+                    + ". Set DP_POLAR_ACCESS_TOKEN, the matching Polar product id, "
                     + "and DP_POLAR_WEBHOOK_SECRET.");
         }
         BillingRepo.BillingRow current = repo.find(principal.teamId());
@@ -128,7 +140,7 @@ public class BillingService {
                 .map(u -> u.name())
                 .orElse(principal.email());
         PolarClient.Checkout checkout = polar.createCheckout(
-                principal.teamId(), principal.userId(), principal.email(), name, plan, clientIp);
+                principal.teamId(), principal.userId(), principal.email(), name, plan, interval, clientIp);
         return checkout.url();
     }
 
@@ -174,10 +186,13 @@ public class BillingService {
         Instant periodEnd = instant(data, "current_period_end");
         Instant trialEnd = instant(data, "trial_end");
         boolean cancelAtPeriodEnd = data.path("cancel_at_period_end").asBoolean(false);
+        String interval = resolveInterval(data);
 
-        repo.upsert(teamId, status, customerId, subscriptionId, periodEnd, trialEnd, cancelAtPeriodEnd);
+        repo.upsert(teamId, status, customerId, subscriptionId, periodEnd, trialEnd, cancelAtPeriodEnd,
+                interval);
         applyPlan(teamId, status, resolvePaidPlan(data));
-        log.info("Polar subscription {} -> team {} status {}", subscriptionId, teamId, status);
+        log.info("Polar subscription {} -> team {} status {} interval {}",
+                subscriptionId, teamId, status, interval);
     }
 
     /**
@@ -194,10 +209,10 @@ public class BillingService {
             String status = text(sub, "status", "active");
             repo.upsert(teamId, status, customerId, text(sub, "id", null),
                     instant(sub, "current_period_end"), instant(sub, "trial_end"),
-                    sub.path("cancel_at_period_end").asBoolean(false));
+                    sub.path("cancel_at_period_end").asBoolean(false), resolveInterval(sub));
             applyPlan(teamId, status, resolvePaidPlan(sub));
         } else {
-            repo.upsert(teamId, "inactive", customerId, null, null, null, false);
+            repo.upsert(teamId, "inactive", customerId, null, null, null, false, null);
             applyPlan(teamId, "inactive", "pro");
         }
     }
@@ -231,12 +246,57 @@ public class BillingService {
      */
     private String resolvePaidPlan(JsonNode data) {
         String product = text(data.path("product"), "id", text(data, "product_id", null));
-        if (product != null && product.equals(props.polar().hobbyProductId())) return "hobby";
-        if (product != null && product.equals(props.polar().productId())) return "pro";
+        DpProperties.Polar p = props.polar();
+        if (product != null) {
+            if (product.equals(p.hobbyProductId()) || product.equals(p.hobbyYearlyProductId())) return "hobby";
+            if (product.equals(p.productId()) || product.equals(p.yearlyProductId())) return "pro";
+        }
 
         String metadataPlan = text(data.path("metadata"), "plan", null);
         if (PlanLimits.isPaid(metadataPlan)) return metadataPlan.toLowerCase();
+
+        // Product metadata survives portal plan changes even when checkout metadata does not.
+        String productPlan = text(data.path("product").path("metadata"), "plan", null);
+        if (PlanLimits.isPaid(productPlan)) return productPlan.toLowerCase();
         return "pro";
+    }
+
+    /** Monthly vs yearly from the current product, falling back to Polar's interval fields. */
+    private String resolveInterval(JsonNode data) {
+        String product = text(data.path("product"), "id", text(data, "product_id", null));
+        DpProperties.Polar p = props.polar();
+        if (product != null) {
+            if (product.equals(p.yearlyProductId()) || product.equals(p.hobbyYearlyProductId())) return "year";
+            if (product.equals(p.productId()) || product.equals(p.hobbyProductId())) return "month";
+        }
+
+        String interval = firstNonBlank(
+                text(data, "recurring_interval", null),
+                text(data.path("product"), "recurring_interval", null),
+                text(data.path("metadata"), "interval", null),
+                text(data.path("product").path("metadata"), "interval", null));
+        if (isYear(interval)) return "year";
+
+        JsonNode prices = data.path("prices");
+        if (prices.isArray()) {
+            for (JsonNode price : prices) {
+                if (isYear(text(price, "recurring_interval", null))) return "year";
+            }
+        }
+        return "month";
+    }
+
+    private static boolean isYear(String interval) {
+        return interval != null && ("year".equalsIgnoreCase(interval)
+                || "yearly".equalsIgnoreCase(interval)
+                || "annual".equalsIgnoreCase(interval));
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) return value;
+        }
+        return null;
     }
 
     public static String planForStatus(String status) {

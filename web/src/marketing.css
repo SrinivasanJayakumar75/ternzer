@@ -2111,6 +2111,34 @@
   padding-top: 28px;
 }
 
+.mk-billing-toggle {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 24px;
+  padding: 3px;
+  border: 1px solid var(--mk-line);
+  border-radius: 999px;
+  background: #fbf4e9;
+}
+
+.mk-billing-toggle button {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b6258;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.mk-billing-toggle button.is-active {
+  background: #1c1916;
+  color: #fff;
+}
+
 /* comparison table */
 
 .mk-compare-section {

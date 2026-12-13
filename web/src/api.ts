@@ -104,12 +104,15 @@ export type Plan = {
   name: string;
   priceMinor: number;
   usdPriceMinor: number;
+  yearlyPriceMinor: number;
+  yearlyUsdPriceMinor: number;
   projectLimit: number;
   serviceLimit: number;
   cpuLimit: number;
   memoryMb: number;
   domainLimit: number;
   available: boolean;
+  yearlyAvailable: boolean;
 };
 export type Billing = {
   plan: string;
@@ -118,6 +121,7 @@ export type Billing = {
   configured: boolean;
   priceMinor: number;
   usdPriceMinor: number;
+  interval: 'month' | 'year';
   currency: string;
   trialDays: number;
   currentPeriodEnd?: string | null;
@@ -261,8 +265,11 @@ export const api = {
   removeMember: (id: string, userId: string) => req<void>(`/teams/${id}/members/${userId}`, { method: 'DELETE' }),
   usage: (id: string) => req<Usage>(`/teams/${id}/usage`),
   billing: () => req<Billing>('/billing'),
-  startCheckout: (plan: string) =>
-    req<{ url: string }>(`/billing/checkout?plan=${encodeURIComponent(plan)}`, { method: 'POST' }),
+  startCheckout: (plan: string, interval: 'month' | 'year' = 'month') =>
+    req<{ url: string }>(
+      `/billing/checkout?plan=${encodeURIComponent(plan)}&interval=${interval}`,
+      { method: 'POST' },
+    ),
   billingPortal: () => req<{ url: string }>('/billing/portal', { method: 'POST' }),
   tokens: () => req<ApiToken[]>('/auth/tokens'),
   createToken: (name: string) => req<{ token: ApiToken; value: string }>('/auth/tokens', { method: 'POST', body: JSON.stringify({ name }) }),

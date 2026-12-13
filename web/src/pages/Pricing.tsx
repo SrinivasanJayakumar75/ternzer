@@ -1,9 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
 import { ConsoleLink } from '../components/ConsoleLink';
 import { CustomPlanCard } from '../components/CustomPlanCard';
 import { MarketingFooter, MarketingNav } from '../components/MarketingChrome';
-import { billedNote, OUTSIDE_INDIA_NOTE, priceLabel } from '../currency';
+import {
+  BillingInterval,
+  billedNote,
+  intervalSuffix,
+  OUTSIDE_INDIA_NOTE,
+  priceLabel,
+} from '../currency';
 import '../marketing.css';
 
 const FREE_FEATURES = [
@@ -63,6 +70,7 @@ const INCLUDED = [
 
 export default function Pricing() {
   const { me } = useAuth();
+  const [interval, setSelectedInterval] = useState<BillingInterval>('month');
   const active = me?.teams.find((t) => t.team.id === me.activeTeamId)?.team;
   const isPaid = active?.plan === 'hobby' || active?.plan === 'pro';
   const paidCta = (plan: 'hobby' | 'pro') => {
@@ -85,8 +93,8 @@ export default function Pricing() {
             <span>No surprises.</span>
           </h1>
           <p>
-            Fixed monthly plans with clear resource caps. Start small, move up when you need more
-            room, and cancel whenever you like.
+            Fixed monthly or yearly plans with clear resource caps. Start small, move up when you
+            need more room, and cancel whenever you like.
           </p>
           <div className="mk-page-hero-actions">
             <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to={me ? '/app' : '/register'}>
@@ -98,12 +106,28 @@ export default function Pricing() {
           </div>
           <div className="mk-price-note-row">
             <span>7-day trial for new workspaces</span>
-            <span>No per-seat pricing</span>
+            <span>Monthly or yearly billing</span>
             <span>Hard caps, no overages</span>
           </div>
         </section>
 
         <section className="mk-section mk-pricing-page">
+          <div className="mk-billing-toggle" role="group" aria-label="Billing interval">
+            <button
+              type="button"
+              className={interval === 'month' ? 'is-active' : ''}
+              onClick={() => setSelectedInterval('month')}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              className={interval === 'year' ? 'is-active' : ''}
+              onClick={() => setSelectedInterval('year')}
+            >
+              Yearly
+            </button>
+          </div>
           <div className="mk-pricing-grid mk-pricing-grid-four">
             <article className="mk-plan mk-plan-free">
               <div className="mk-plan-head">
@@ -128,10 +152,12 @@ export default function Pricing() {
             <article className="mk-plan">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Hobby</span>
-                <span className="mk-plan-badge">Monthly</span>
+                <span className="mk-plan-badge">
+                  {interval === 'year' ? 'Yearly' : 'Monthly'}
+                </span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('hobby')} <span>/ month</span>
+                {priceLabel('hobby', interval)} <span>{intervalSuffix(interval)}</span>
               </div>
               <p>For side projects and small apps that still need real deploys.</p>
               <ul className="mk-plan-list">
@@ -141,11 +167,11 @@ export default function Pricing() {
               </ul>
               <ConsoleLink
                 className="mk-btn mk-btn-secondary mk-btn-block"
-                to={me ? '/billing' : '/register?plan=hobby'}
+                to={me ? `/billing?interval=${interval}` : `/register?plan=hobby&interval=${interval}`}
               >
                 {paidCta('hobby')}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote()}</div>
+              <div className="mk-plan-note">{billedNote(interval)}</div>
             </article>
 
             <article className="mk-plan mk-plan-pro">
@@ -155,7 +181,7 @@ export default function Pricing() {
                 <span className="mk-plan-badge">Most popular</span>
               </div>
               <div className="mk-plan-price">
-                {priceLabel('pro')} <span>/ month</span>
+                {priceLabel('pro', interval)} <span>{intervalSuffix(interval)}</span>
               </div>
               <p>For teams shipping production apps, databases, and services every day.</p>
               <ul className="mk-plan-list">
@@ -165,11 +191,11 @@ export default function Pricing() {
               </ul>
               <ConsoleLink
                 className="mk-btn mk-btn-primary mk-btn-block"
-                to={me ? '/billing' : '/register?plan=pro'}
+                to={me ? `/billing?interval=${interval}` : `/register?plan=pro&interval=${interval}`}
               >
                 {paidCta('pro')}
               </ConsoleLink>
-              <div className="mk-plan-note">{billedNote()}</div>
+              <div className="mk-plan-note">{billedNote(interval)}</div>
             </article>
 
             <CustomPlanCard />
@@ -248,7 +274,8 @@ export default function Pricing() {
               <p>
                 New workspaces get a 7-day trial with up to 2 services. When the trial ends, the
                 services stop until you subscribe. Subscribing charges the selected plan immediately,
-                then renews monthly. There is no second trial.
+                then renews monthly or yearly depending on the interval you choose. There is no
+                second trial.
               </p>
             </details>
             <details>
@@ -297,7 +324,9 @@ export default function Pricing() {
             <div>
               <span className="mk-kicker mk-kicker-dark">Pick a plan, keep your evenings</span>
               <h2>Start with a trial. Grow when you need to.</h2>
-              <p>New workspaces get 7 days and up to 2 services. Subscriptions are monthly.</p>
+              <p>
+                New workspaces get 7 days and up to 2 services. Subscriptions are monthly or yearly.
+              </p>
             </div>
             <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to={me ? '/billing' : '/register?plan=hobby'}>
               {me ? (isPaid ? 'Manage billing' : 'Subscribe') : 'Start free trial'}

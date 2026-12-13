@@ -20,11 +20,12 @@ public class BillingRepo {
             Instant currentPeriodEnd,
             Instant trialEnd,
             boolean cancelAtPeriodEnd,
+            String billingInterval,
             Instant updatedAt,
             Instant pastDueSince
     ) {
         public static BillingRow inactive(UUID teamId) {
-            return new BillingRow(teamId, "inactive", null, null, null, null, false, null, null);
+            return new BillingRow(teamId, "inactive", null, null, null, null, false, "month", null, null);
         }
     }
 
@@ -36,6 +37,7 @@ public class BillingRepo {
             rs.getTimestamp("current_period_end") == null ? null : rs.getTimestamp("current_period_end").toInstant(),
             rs.getTimestamp("trial_end") == null ? null : rs.getTimestamp("trial_end").toInstant(),
             rs.getBoolean("cancel_at_period_end"),
+            rs.getString("billing_interval"),
             rs.getTimestamp("updated_at").toInstant(),
             rs.getTimestamp("past_due_since") == null ? null : rs.getTimestamp("past_due_since").toInstant());
 
@@ -71,12 +73,13 @@ public class BillingRepo {
     }
 
     public void upsert(UUID teamId, String status, String customerId, String subscriptionId,
-                       Instant currentPeriodEnd, Instant trialEnd, boolean cancelAtPeriodEnd) {
+                       Instant currentPeriodEnd, Instant trialEnd, boolean cancelAtPeriodEnd,
+                       String billingInterval) {
         jdbc.sql("""
                         insert into team_billing (team_id, status, polar_customer_id, polar_subscription_id,
                                                   current_period_end, trial_end, cancel_at_period_end,
-                                                  past_due_since, updated_at)
-                        values (:t, :st, :cust, :sub, :period, :trial, :cancel,
+                                                  billing_interval, past_due_since, updated_at)
+                        values (:t, :st, :cust, :sub, :period, :trial, :cancel, coalesce(:interval, 'month'),
                                 case when :st = 'past_due' then now() else null end, now())
                         on conflict (team_id) do update set
                           status = excluded.status,
@@ -85,6 +88,7 @@ public class BillingRepo {
                           current_period_end = excluded.current_period_end,
                           trial_end = excluded.trial_end,
                           cancel_at_period_end = excluded.cancel_at_period_end,
+                          billing_interval = coalesce(excluded.billing_interval, team_billing.billing_interval),
                           past_due_since = case
                             when excluded.status = 'past_due'
                               then coalesce(team_billing.past_due_since, now())
@@ -99,6 +103,7 @@ public class BillingRepo {
                 .param("period", currentPeriodEnd == null ? null : java.sql.Timestamp.from(currentPeriodEnd))
                 .param("trial", trialEnd == null ? null : java.sql.Timestamp.from(trialEnd))
                 .param("cancel", cancelAtPeriodEnd)
+                .param("interval", billingInterval)
                 .update();
     }
 

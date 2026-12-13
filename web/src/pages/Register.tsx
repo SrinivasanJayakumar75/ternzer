@@ -10,6 +10,7 @@ export default function Register() {
   const [search] = useSearchParams();
   const plan = search.get('plan');
   const paidPlan = plan === 'hobby' || plan === 'pro' ? plan : null;
+  const interval = search.get('interval') === 'year' ? 'year' : 'month';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +31,7 @@ export default function Register() {
     setBusy(true);
     try {
       signIn(await api.signup(name, email, password, teamName));
-      navigate('/app');
+      navigate(paidPlan ? `/billing?interval=${interval}` : '/app');
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -58,7 +59,7 @@ export default function Register() {
             {paidPlan && (
               <div className="alert" style={{ marginBottom: 14 }}>
                 Your workspace starts with a 7-day trial and up to 2 services. You can subscribe to{' '}
-                {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} after the trial.
+                {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} monthly or yearly after the trial.
               </div>
             )}
             {error && <div className="alert alert-error">{error}</div>}

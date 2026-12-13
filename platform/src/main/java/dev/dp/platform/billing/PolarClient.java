@@ -37,12 +37,14 @@ public class PolarClient {
     }
 
     public Checkout createCheckout(UUID teamId, UUID userId, String email, String name, String planId,
-                                   String clientIp) {
+                                   String interval, String clientIp) {
         DpProperties.Polar polar = props.polar();
-        String productId = polar.productIdFor(planId);
-        if (!polar.checkoutConfigured(planId)) {
+        String normalizedInterval = DpProperties.Polar.normalizeInterval(interval);
+        String productId = polar.productIdFor(planId, normalizedInterval);
+        if (!polar.checkoutConfigured(planId, normalizedInterval)) {
             throw new ApiException(503, "Billing is not configured for the " + planId
-                    + " plan. Set DP_POLAR_ACCESS_TOKEN and the matching Polar product id.");
+                    + " plan billed " + ("year".equals(normalizedInterval) ? "yearly" : "monthly")
+                    + ". Set DP_POLAR_ACCESS_TOKEN and the matching Polar product id.");
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -52,7 +54,8 @@ public class PolarClient {
         body.put("metadata", Map.of(
                 "team_id", teamId.toString(),
                 "user_id", userId == null ? "" : userId.toString(),
-                "plan", planId));
+                "plan", planId,
+                "interval", normalizedInterval));
         if (name != null && !name.isBlank()) body.put("customer_name", name.trim());
         if (email != null && !email.isBlank()) body.put("customer_email", email.trim());
         if (clientIp != null && !clientIp.isBlank()) body.put("customer_ip_address", clientIp);

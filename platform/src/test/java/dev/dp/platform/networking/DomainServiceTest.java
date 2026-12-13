@@ -21,7 +21,7 @@ class DomainServiceTest {
     private static DpProperties props(String appsDomain, String ingressIp) {
         return new DpProperties("", appsDomain, "", "", "", "", 0, 0, 0, 0, false, "", ingressIp,
                 false, false, true, "", "", "", "web", false, "le", "test", 10, 15,
-                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0),
+                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
                 30000, 30999, "0.0.0.0", "", "", "", "", "", "");
     }
 

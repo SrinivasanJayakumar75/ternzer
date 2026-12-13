@@ -34,10 +34,12 @@ public class BillingController {
     }
 
     @PostMapping("/checkout")
-    public Redirect checkout(@RequestParam(defaultValue = "pro") String plan, HttpServletRequest request) {
+    public Redirect checkout(@RequestParam(defaultValue = "pro") String plan,
+                             @RequestParam(defaultValue = "month") String interval,
+                             HttpServletRequest request) {
         AuthPrincipal principal = principal();
         auth.requireRole(principal, "OWNER", "ADMIN");
-        return new Redirect(billing.startCheckout(principal, plan, clientIp(request)));
+        return new Redirect(billing.startCheckout(principal, plan, interval, clientIp(request)));
     }
 
     @PostMapping("/portal")

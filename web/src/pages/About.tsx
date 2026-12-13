@@ -34,7 +34,7 @@ const VALUES = [
   {
     title: 'Predictable by default',
     body:
-      'Flat monthly plans and hard resource caps. No metered surprise bills when a container uses more CPU than expected.',
+      'Flat monthly or yearly plans and hard resource caps. No metered surprise bills when a container uses more CPU than expected.',
   },
   {
     title: 'One place for the whole stack',

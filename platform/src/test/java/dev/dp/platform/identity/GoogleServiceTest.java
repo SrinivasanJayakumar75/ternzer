@@ -15,7 +15,7 @@ class GoogleServiceTest {
         return new DpProperties("", "", "", "", "", "", 0, 0, 0, 0, false,
                 "https://console.example.com", "", false, false, true, "", "", "secret",
                 "web", false, "le", "test", 10, 15,
-                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0),
+                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
                 30000, 30999, "0.0.0.0", "", "", "", clientId, clientSecret, callbackUrl);
     }
 

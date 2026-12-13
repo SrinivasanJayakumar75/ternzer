@@ -66,10 +66,27 @@ public record DpProperties(
             long priceMinor,
             String currency,
             String hobbyProductId,
-            long hobbyPriceMinor
+            long hobbyPriceMinor,
+            String yearlyProductId,
+            String hobbyYearlyProductId
     ) {
+        public static String normalizeInterval(String interval) {
+            if (interval == null) return "month";
+            return "year".equalsIgnoreCase(interval)
+                    || "yearly".equalsIgnoreCase(interval)
+                    || "annual".equalsIgnoreCase(interval) ? "year" : "month";
+        }
+
         public String productIdFor(String plan) {
-            return "hobby".equalsIgnoreCase(plan) ? hobbyProductId : productId;
+            return productIdFor(plan, "month");
+        }
+
+        public String productIdFor(String plan, String interval) {
+            boolean yearly = "year".equals(normalizeInterval(interval));
+            if ("hobby".equalsIgnoreCase(plan)) {
+                return yearly ? hobbyYearlyProductId : hobbyProductId;
+            }
+            return yearly ? yearlyProductId : productId;
         }
 
         public long priceMinorFor(String plan) {
@@ -77,7 +94,11 @@ public record DpProperties(
         }
 
         public boolean checkoutConfigured(String plan) {
-            String product = productIdFor(plan);
+            return checkoutConfigured(plan, "month");
+        }
+
+        public boolean checkoutConfigured(String plan, String interval) {
+            String product = productIdFor(plan, interval);
             return accessToken != null && !accessToken.isBlank()
                     && product != null && !product.isBlank();
         }

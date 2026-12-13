@@ -11,7 +11,7 @@ class SecretCipherTest {
     private static DpProperties props(String secretKey) {
         return new DpProperties("", "", "", "", "", "", 0, 0, 0, 0, false, "", "",
                 false, false, true, "", "", secretKey, "web", false, "le", "test", 10, 15,
-                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0),
+                new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
                 30000, 30999, "0.0.0.0", "", "", "", "", "", "");
     }
 

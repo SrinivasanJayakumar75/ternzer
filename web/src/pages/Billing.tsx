@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, Billing as BillingType, Plan, errMsg, toast } from '../api';
 import { Icon } from '../components/Icon';
-import { OUTSIDE_INDIA_NOTE } from '../currency';
+import { BillingInterval, intervalSuffix, OUTSIDE_INDIA_NOTE } from '../currency';
 
 function money(amountMinor: number, currency: string) {
   try {
@@ -68,6 +68,14 @@ function planBlurb(id: string) {
   }
 }
 
+function planPrice(plan: Plan, interval: BillingInterval) {
+  return interval === 'year' ? plan.yearlyPriceMinor : plan.priceMinor;
+}
+
+function planAvailable(plan: Plan, interval: BillingInterval) {
+  return interval === 'year' ? plan.yearlyAvailable : plan.available;
+}
+
 function planLimits(plan: Plan) {
   return (
     <>
@@ -92,6 +100,9 @@ export default function Billing() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [selectedInterval, setSelectedInterval] = useState<BillingInterval>(
+    search.get('interval') === 'year' ? 'year' : 'month',
+  );
 
   const membership = me?.teams.find((t) => t.team.id === teamId);
   const canManage = membership?.role === 'OWNER' || membership?.role === 'ADMIN';
@@ -117,11 +128,11 @@ export default function Billing() {
     return () => window.clearInterval(timer);
   }, [checkoutId, load]);
 
-  async function startTrial(plan: string) {
+  async function startTrial(plan: string, billingInterval: BillingInterval) {
     setError('');
-    setBusy(`checkout:${plan}`);
+    setBusy(`checkout:${plan}:${billingInterval}`);
     try {
-      const { url } = await api.startCheckout(plan);
+      const { url } = await api.startCheckout(plan, billingInterval);
       window.location.assign(url);
     } catch (e) {
       setError(errMsg(e));
@@ -164,6 +175,7 @@ export default function Billing() {
   const periodEnd = when(billing?.currentPeriodEnd);
   const trialDays = billing?.trialDays ?? 7;
   const currency = billing?.currency ?? 'inr';
+  const billingInterval = billing?.interval ?? 'month';
   const statusText = suspended
     ? 'Subscription required'
     : isTrial
@@ -239,8 +251,16 @@ export default function Billing() {
           </p>
 
           <div className="billing-hero-price">
-            <b>{isPaid ? money(current?.priceMinor ?? 0, currency) : suspended ? 'Suspended' : isTrial ? 'Free trial' : money(0, currency)}</b>
-            <span>{isPaid ? '/ month' : suspended ? 'subscribe to continue' : isTrial ? '7 days' : 'forever'}</span>
+            <b>{isPaid ? money(billing?.priceMinor ?? 0, currency) : suspended ? 'Suspended' : isTrial ? 'Free trial' : money(0, currency)}</b>
+            <span>
+              {isPaid
+                ? intervalSuffix(billingInterval)
+                : suspended
+                  ? 'subscribe to continue'
+                  : isTrial
+                    ? '7 days'
+                    : 'forever'}
+            </span>
           </div>
 
           <div className="billing-actions">
@@ -315,18 +335,42 @@ export default function Billing() {
         <div>
           <h2 className="section-title">Choose your plan</h2>
           <p className="section-sub">
-            Fixed monthly plans with hard resource caps. New workspaces get a {trialDays}-day trial
-            with up to 2 services; subscriptions start billing immediately.
+            Fixed monthly or yearly plans with hard resource caps. New workspaces get a{' '}
+            {trialDays}-day trial with up to 2 services; subscriptions start billing immediately.
           </p>
+        </div>
+        <div className="billing-interval-toggle" role="group" aria-label="Billing interval">
+          <button
+            type="button"
+            className={selectedInterval === 'month' ? 'is-active' : ''}
+            onClick={() => setSelectedInterval('month')}
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            className={selectedInterval === 'year' ? 'is-active' : ''}
+            onClick={() => setSelectedInterval('year')}
+          >
+            Yearly
+          </button>
         </div>
       </div>
 
       <div className="billing-plans">
         {paidPlans.map((plan) => {
-          const isCurrent = plan.id === billing?.plan;
-          const loading = busy === `checkout:${plan.id}`;
+          const isCurrent = plan.id === billing?.plan && selectedInterval === billingInterval;
+          const loading = busy === `checkout:${plan.id}:${selectedInterval}`;
           const featured = plan.id === 'pro';
-          const flag = isCurrent ? 'Current plan' : featured ? 'Most popular' : 'Monthly plan';
+          const available = planAvailable(plan, selectedInterval);
+          const price = planPrice(plan, selectedInterval);
+          const flag = isCurrent
+            ? 'Current plan'
+            : featured
+              ? 'Most popular'
+              : selectedInterval === 'year'
+                ? 'Yearly plan'
+                : 'Monthly plan';
           return (
             <div
               className={`billing-plan-card${featured ? ' featured' : ''}${isCurrent ? ' current' : ''}`}
@@ -336,8 +380,8 @@ export default function Billing() {
               <div className="billing-plan-card-head">
                 <h3 className="billing-plan-name">{plan.name}</h3>
                 <div className="billing-plan-price">
-                  {money(plan.priceMinor, currency)}
-                  <span>/ month</span>
+                  {money(price, currency)}
+                  <span>{intervalSuffix(selectedInterval)}</span>
                 </div>
               </div>
               <p className="billing-plan-desc">{planBlurb(plan.id)}</p>
@@ -352,25 +396,25 @@ export default function Billing() {
                   disabled={!canManage || busy !== null || !billing?.configured}
                   onClick={() => void manage()}
                 >
-                  Change in Polar
+                  {plan.id === billing?.plan ? 'Switch interval in Polar' : 'Change in Polar'}
                 </button>
               ) : (
                 <button
                   className={`btn btn-block${featured ? '' : ' btn-primary'}`}
-                  disabled={!canManage || busy !== null || !plan.available}
-                  onClick={() => void startTrial(plan.id)}
+                  disabled={!canManage || busy !== null || !available}
+                  onClick={() => void startTrial(plan.id, selectedInterval)}
                 >
                   {loading
                     ? 'Opening checkout…'
-                    : plan.available
+                    : available
                       ? 'Subscribe'
                       : 'Not configured'}
                 </button>
               )}
               <div className="billing-plan-note">
                 {isCurrent
-                  ? 'This plan is active for your workspace right now.'
-                  : `${money(plan.priceMinor, currency)}/month, billed immediately. Cancel anytime from the Polar portal.`}
+                  ? `This plan is active for your workspace, billed ${selectedInterval === 'year' ? 'yearly' : 'monthly'}.`
+                  : `${money(price, currency)}${selectedInterval === 'year' ? '/year' : '/month'}, billed immediately. Cancel anytime from the Polar portal.`}
               </div>
             </div>
           );
@@ -390,9 +434,14 @@ export default function Billing() {
           <p>
             New workspaces get {trialDays} days with up to 2 services. When the trial ends, the
             services stop and the workspace waits for a subscription. Subscribing charges the
-            selected plan immediately, then renews monthly at{' '}
-            {paidPlans.map((p) => money(p.priceMinor, currency)).join(' or ')}. You can update your
-            card, switch plans, or cancel in the Polar portal at any time.
+            selected plan and interval immediately, then renews at{' '}
+            {paidPlans
+              .map(
+                (p) =>
+                  `${p.name}: ${money(p.priceMinor, currency)}/month or ${money(p.yearlyPriceMinor, currency)}/year`,
+              )
+              .join('; ')}
+            . You can update your card, switch plans, or cancel in the Polar portal at any time.
           </p>
         </article>
         <article className="billing-info-card">

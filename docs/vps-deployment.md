@@ -168,7 +168,12 @@ Set:
 - `DP_POLAR_ACCESS_TOKEN`
 - `DP_POLAR_PRODUCT_ID` (Pro, recurring monthly)
 - `DP_POLAR_HOBBY_PRODUCT_ID` (Hobby, recurring monthly)
+- `DP_POLAR_YEARLY_PRODUCT_ID` (Pro, recurring yearly)
+- `DP_POLAR_HOBBY_YEARLY_PRODUCT_ID` (Hobby, recurring yearly)
 - `DP_POLAR_WEBHOOK_SECRET`
+
+`scripts/polar-setup.py` creates or updates all four products and writes their IDs to
+`.env`. Run it after changing prices or adding an interval, then restart `api`.
 
 Create a Polar webhook at:
 

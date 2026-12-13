@@ -193,7 +193,7 @@ Services store the last observed/deployed SHA in `lastCommitSha`, and each deplo
 
 ## Billing
 
-Hobby is ?385/month and Pro is ?1,795/month, billed monthly by Polar. New workspaces
+Hobby is ₹385/month or ₹4,620/year and Pro is ₹1,795/month or ₹21,540/year, billed by Polar. New workspaces
 get a separate app-managed 7-day trial with 1 project, 2 services, 0.5 vCPU, 1 GB RAM,
 and 1 domain. When it expires, services stop until a subscription is active. Billing state
 is per team (the team is the billing account). `teams.plan` is the entitlement source of
@@ -209,8 +209,8 @@ server-side:
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| GET | `/billing` | | `{ plan, planName, status, configured, priceMinor, usdPriceMinor, currency, trialDays, currentPeriodEnd, trialEnd, accountTrialEndsAt, cancelAtPeriodEnd, suspended, hasSubscription, provider, plans[] }` |
-| POST | `/billing/checkout?plan=hobby\|pro` | | creates a Polar checkout session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
+| GET | `/billing` | | `{ plan, planName, status, configured, priceMinor, usdPriceMinor, interval, currency, trialDays, currentPeriodEnd, trialEnd, accountTrialEndsAt, cancelAtPeriodEnd, suspended, hasSubscription, provider, plans[] }` |
+| POST | `/billing/checkout?plan=hobby\|pro&interval=month\|year` | | creates a Polar checkout session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/billing/portal` | | creates a Polar customer portal session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |
 

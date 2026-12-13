@@ -395,7 +395,7 @@ export default function Landing() {
             <h2>Start with a trial. Then pick a plan.</h2>
             <p>
               New workspaces get 7 days and up to 2 services. After that, choose Hobby, Pro, or a
-              custom plan for dedicated capacity.
+              custom plan for dedicated capacity. Monthly and yearly billing are available.
             </p>
           </div>
 
@@ -464,9 +464,10 @@ export default function Landing() {
             <details open>
               <summary>What happens after the trial?</summary>
               <p>
-                After 7 days, the trial services stop. Subscribe to Hobby at {priceLabel('hobby')}
-                /month or Pro at {priceLabel('pro')}/month, billed through Polar. Subscriptions renew
-                monthly and can be cancelled from the customer portal.
+                After 7 days, the trial services stop. Subscribe to Hobby at{' '}
+                {priceLabel('hobby')}/month or {priceLabel('hobby', 'year')}/year, or Pro at{' '}
+                {priceLabel('pro')}/month or {priceLabel('pro', 'year')}/year, billed through Polar.
+                Subscriptions renew monthly or yearly and can be cancelled from the customer portal.
               </p>
             </details>
             <details>
