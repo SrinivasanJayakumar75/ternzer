@@ -24,11 +24,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Docker CLI implementation. We shell out instead of using the Docker SDK so the
@@ -278,6 +281,95 @@ public class DockerRuntime implements Runtime {
         Shell.run("docker", "network", "disconnect", "-f", props.dockerNetwork(), containerId);
         Shell.run("docker", "stop", "-t", String.valueOf(props.drainSeconds()), containerId);
         Shell.run("docker", "rm", "-f", containerId);
+    }
+
+    @Override
+    public void removeImage(String image) {
+        if (image == null || image.isBlank()) return;
+        String prefix = props.imagePrefix();
+        if (prefix == null || prefix.isBlank()) return;
+        String owned = prefix.endsWith("/") ? prefix : prefix + "/";
+        // Never delete an upstream image that a customer merely referenced.
+        if (!image.startsWith(owned)) return;
+        Shell.Result r = Shell.run(Duration.ofSeconds(60), "docker", "image", "rm", "-f", image);
+        if (!r.ok()) log.debug("image {} was not removed: {}", image, r.output());
+    }
+
+    @Override
+    public void removeVolume(String name) {
+        if (name == null || name.isBlank()) return;
+        Shell.Result r = Shell.run(Duration.ofSeconds(30), "docker", "volume", "rm", name);
+        if (!r.ok()) log.debug("volume {} was not removed: {}", name, r.output());
+    }
+
+    @Override
+    public void removeServiceContainers(UUID serviceId) {
+        if (serviceId == null) return;
+        Shell.Result r = Shell.run("docker", "ps", "-aq", "--filter", "label=dp.service=" + serviceId);
+        if (!r.ok() || r.output() == null) return;
+        for (String id : r.output().split("\\R")) {
+            if (id.isBlank()) continue;
+            UUID deploymentId = labelUuid(id.trim(), "dp.deployment");
+            stopAndRemove(deploymentId, id.trim());
+        }
+    }
+
+    @Override
+    public void removeServiceVolumes(UUID serviceId) {
+        if (serviceId == null) return;
+        String prefix = volumePrefix(serviceId);
+        Shell.Result r = Shell.run("docker", "volume", "ls", "--format", "{{.Name}}");
+        if (!r.ok() || r.output() == null) return;
+        for (String name : r.output().split("\\R")) {
+            String volume = name.trim();
+            if (volume.startsWith(prefix)) removeVolume(volume);
+        }
+    }
+
+    @Override
+    public int removeOrphanContainers(Set<UUID> liveServiceIds) {
+        if (liveServiceIds == null) return 0;
+        Shell.Result r = Shell.run("docker", "ps", "-aq", "--filter", "label=dp.service");
+        if (!r.ok() || r.output() == null) return 0;
+        int removed = 0;
+        for (String id : r.output().split("\\R")) {
+            String containerId = id.trim();
+            if (containerId.isBlank()) continue;
+            UUID serviceId = labelUuid(containerId, "dp.service");
+            if (serviceId == null || liveServiceIds.contains(serviceId)) continue;
+            // Give a service that was just created a short grace period.
+            if (!olderThan(containerId, Duration.ofMinutes(2))) continue;
+            UUID deploymentId = labelUuid(containerId, "dp.deployment");
+            stopAndRemove(deploymentId, containerId);
+            removed++;
+        }
+        if (removed > 0) log.info("removed {} orphaned customer container(s)", removed);
+        return removed;
+    }
+
+    private static String volumePrefix(UUID serviceId) {
+        return "dp-vol-" + Slug.shortId(serviceId).substring(0, 6) + "-";
+    }
+
+    private static UUID labelUuid(String containerId, String label) {
+        Shell.Result r = Shell.run("docker", "inspect", "-f",
+                "{{index .Config.Labels \"" + label + "\"}}", containerId);
+        if (!r.ok() || r.output() == null) return null;
+        try {
+            return UUID.fromString(r.output().trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean olderThan(String containerId, Duration age) {
+        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.Created}}", containerId);
+        if (!r.ok() || r.output() == null) return false;
+        try {
+            return Instant.parse(r.output().trim()).isBefore(Instant.now().minus(age));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Last {@code tail} lines of a container's stdout/stderr, for the runtime logs panel. */

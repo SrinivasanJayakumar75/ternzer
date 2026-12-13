@@ -96,7 +96,7 @@ export default function Project() {
 
   async function deleteProject() {
     if (!data) return;
-    if (!window.confirm(`Delete project “${data.project.name}” and all of its services?`)) return;
+    if (!window.confirm(`Delete project “${data.project.name}” and all of its services?\n\nThis permanently deletes containers, routes, volumes, images and logs.`)) return;
     try {
       await api.deleteProject(data.project.id);
       toast('Project deleted');
@@ -1159,7 +1159,7 @@ function ServicePanel({
   }
 
   async function remove() {
-    if (!window.confirm(`Delete service “${service.name}”?`)) return;
+    if (!window.confirm(`Delete service “${service.name}”?\n\nThis permanently deletes its container, route, volumes, images and logs.`)) return;
     try {
       await api.deleteService(service.id);
       toast('Service deleted');

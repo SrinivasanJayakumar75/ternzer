@@ -17,6 +17,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -205,6 +207,80 @@ public class DeploymentOrchestrator {
             deployments.stop(d.id());
             audit.record("deployment", d.id(), "system", "deployment.stopped",
                     Map.of("seq", d.seq(), "reason", "workspace suspended"));
+        }
+    }
+
+    /**
+     * Deletes a service and everything it owns: containers (including orphans), routes,
+     * volumes, platform-built images and build logs. Referenced upstream images are left
+     * alone. Safe to call even when the service row is already gone.
+     */
+    public void destroy(UUID serviceId) {
+        ServiceEntity s = services.find(serviceId).orElse(null);
+
+        // Remove by label first: this catches containers from interrupted rollouts and
+        // containers whose instance rows were already deleted.
+        try {
+            runtime.removeServiceContainers(serviceId);
+        } catch (Exception e) {
+            log.warn("cleanup of containers for {} failed: {}", serviceId, e.getMessage());
+        }
+
+        List<Deployment> history = deployments.listByService(serviceId, 10_000);
+        for (Deployment d : history) {
+            runtime.stopAndRemove(d.id(), null);
+            try {
+                Files.deleteIfExists(Path.of(props.dataDir(), "logs", d.id() + ".log"));
+                deleteRecursively(Path.of(props.dataDir(), "builds", d.id().toString()));
+            } catch (Exception e) {
+                log.warn("cleanup of build files for {} failed: {}", d.id(), e.getMessage());
+            }
+        }
+
+        try {
+            runtime.removeServiceVolumes(serviceId);
+        } catch (Exception e) {
+            log.warn("cleanup of volumes for {} failed: {}", serviceId, e.getMessage());
+        }
+
+        java.util.Set<String> images = new java.util.LinkedHashSet<>();
+        for (Deployment d : history) {
+            if (d.imageRef() != null && !d.imageRef().isBlank()) images.add(d.imageRef());
+        }
+        for (String image : images) {
+            try {
+                runtime.removeImage(image);
+            } catch (Exception e) {
+                log.warn("cleanup of image {} failed: {}", image, e.getMessage());
+            }
+        }
+
+        if (s != null) {
+            audit.record("service", serviceId, "api", "service.deleted",
+                    Map.of("service", s.name(), "environment", s.environmentId().toString()));
+            services.delete(serviceId);
+        }
+    }
+
+    /** Removes one configured volume and its Docker volume. */
+    public void deleteVolume(UUID serviceId, UUID volumeId) {
+        ServiceEntity s = services.find(serviceId).orElseThrow(() -> ApiException.notFound("service"));
+        Volume v = services.findVolume(serviceId, volumeId).orElseThrow(() -> ApiException.notFound("volume"));
+        runtime.removeVolume(DockerRuntime.volumeName(s, v));
+        services.deleteVolume(volumeId);
+        audit.record("service", serviceId, "api", "volume.deleted", Map.of("volume", v.name()));
+    }
+
+    private static void deleteRecursively(Path dir) throws java.io.IOException {
+        if (!Files.exists(dir)) return;
+        try (var paths = Files.walk(dir)) {
+            paths.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (java.io.IOException ignored) {
+                    // best effort
+                }
+            });
         }
     }
 

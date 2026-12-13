@@ -3,7 +3,9 @@ package dev.dp.platform.projects;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.Slug;
 import dev.dp.platform.common.Tenancy;
+import dev.dp.platform.deployments.DeploymentOrchestrator;
 import dev.dp.platform.identity.AuthService;
+import dev.dp.platform.services.ServiceRepo;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +32,16 @@ public class ProjectController {
     }
 
     private final ProjectRepo repo;
+    private final ServiceRepo services;
+    private final DeploymentOrchestrator orchestrator;
     private final Tenancy tenancy;
     private final AuthService auth;
 
-    public ProjectController(ProjectRepo repo, Tenancy tenancy, AuthService auth) {
+    public ProjectController(ProjectRepo repo, ServiceRepo services, DeploymentOrchestrator orchestrator,
+                             Tenancy tenancy, AuthService auth) {
         this.repo = repo;
+        this.services = services;
+        this.orchestrator = orchestrator;
         this.tenancy = tenancy;
         this.auth = auth;
     }
@@ -75,6 +82,11 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         tenancy.assertProject(id);
+        // Containers and routes are not foreign keys: tear down every service before
+        // the project cascade removes its rows.
+        for (var service : services.listByProject(id)) {
+            orchestrator.destroy(service.id());
+        }
         repo.delete(id);
         return ResponseEntity.noContent().build();
     }

@@ -333,6 +333,16 @@ Do not enable `DP_SIGNUP_ENABLED=true` until all of these are true:
 - Polar checkout and webhooks are tested with live credentials.
 - Privacy Policy and Terms of Service have legal review.
 
+## Service deletion and orphan cleanup
+
+Deleting a service removes its containers, Traefik routes, Docker volumes, platform-built
+images and build logs before deleting the database rows. Deleting a project performs the
+same cleanup for every service. A worker job also removes containers whose owning service
+no longer exists, including containers left behind by an interrupted rollout.
+
+Custom DNS records are not managed by Ternzer and must be removed at the customer's DNS
+provider. Volumes are deleted permanently.
+
 ## Troubleshooting
 
 **TLS certificate fails**  

@@ -7,6 +7,7 @@ import dev.dp.platform.services.Volume;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -45,4 +46,19 @@ public interface Runtime {
     void ensureImage(String image);
 
     void ensureNetworks();
+
+    /** Removes a platform-built image. Referenced upstream images are not touched. */
+    void removeImage(String image);
+
+    /** Removes one persistent service volume. */
+    void removeVolume(String name);
+
+    /** Removes every container labelled for a service, including orphans. */
+    void removeServiceContainers(UUID serviceId);
+
+    /** Removes every platform volume whose name belongs to the service. */
+    void removeServiceVolumes(UUID serviceId);
+
+    /** Removes containers whose owning service no longer exists. Returns the count. */
+    int removeOrphanContainers(Set<UUID> liveServiceIds);
 }
