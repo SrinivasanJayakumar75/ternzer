@@ -31,20 +31,6 @@ public class Reconciler {
         this.props = props;
     }
 
-    /**
-     * Traefik is recreated by Compose on redeploy and loses every dynamic tenant-network
-     * attachment. Reattach it regularly so existing routes recover without a customer deploy.
-     */
-    @Scheduled(fixedDelay = 60_000, initialDelay = 10_000)
-    public void reconnectIngress() {
-        if (!props.workerEnabled()) return;
-        try {
-            runtime.ensureNetworks();
-        } catch (Exception e) {
-            log.warn("could not reconnect traefik to tenant networks: {}", e.getMessage());
-        }
-    }
-
     @Scheduled(fixedDelay = 15_000, initialDelay = 20_000)
     public void reconcileContainers() {
         if (!props.workerEnabled()) return;

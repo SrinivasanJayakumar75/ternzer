@@ -55,6 +55,7 @@ services:
       DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
       DP_INGRESS_IP: ${DP_INGRESS_IP:-}
       DP_DOCKER_NETWORK: dp-apps
+      DP_PROBE_NETWORK: dp-probe
       DP_WORKER_ENABLED: "false"
       DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
       DP_COOKIE_SECURE: ${DP_COOKIE_SECURE:-false}
@@ -114,7 +115,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [control]
+    networks: [control, apps, probe]
 
   worker:
     image: dp/platform:dev
@@ -127,6 +128,7 @@ services:
       DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
       DP_INGRESS_IP: ${DP_INGRESS_IP:-}
       DP_DOCKER_NETWORK: dp-apps
+      DP_PROBE_NETWORK: dp-probe
       DP_WORKER_ENABLED: "true"
       DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
       DP_SECRET_KEY: ${DP_SECRET_KEY:-}
@@ -154,7 +156,7 @@ services:
         condition: service_healthy
       api:
         condition: service_started
-    networks: [control]
+    networks: [control, apps, probe]
 
   web:
     build: ./web
@@ -178,9 +180,8 @@ volumes:
   pgdata:
 
 networks:
-  # Control plane only. The API and worker never join customer networks.
   control:
-  # Shared ingress for Traefik and the console. Customer workloads live on
-  # per-workspace dp-team-* networks that Traefik joins dynamically.
   apps:
     name: dp-apps
+  probe:
+    name: dp-probe
