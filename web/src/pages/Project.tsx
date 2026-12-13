@@ -688,6 +688,20 @@ function CreateServiceModal({
               )}
             </div>
 
+            <div className="field">
+              <label>Repository URL</label>
+              <input
+                className="input mono"
+                placeholder="https://github.com/you/app.git"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
+              />
+              <span className="field-hint">
+                Pick a repository above, or paste any public Git URL. GitHub URLs use your
+                connected token for private clones.
+              </span>
+            </div>
+
             <div className="row">
               <div className="field" style={{ flex: 1 }}>
                 <label>Monorepo root directory</label>
