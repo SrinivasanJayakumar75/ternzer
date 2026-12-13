@@ -421,6 +421,10 @@ function CreateServiceModal({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    if (kind === 'GIT' && !repoUrl.trim()) {
+      setError('Connect GitHub and choose a repository before creating this service.');
+      return;
+    }
     setBusy(true);
     try {
       await onCreate({
@@ -461,7 +465,11 @@ function CreateServiceModal({
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn-primary" form="create-service" disabled={busy || !name.trim()}>
+          <button
+            className="btn btn-primary"
+            form="create-service"
+            disabled={busy || !name.trim() || (kind === 'GIT' && !repoUrl.trim())}
+          >
             {busy ? 'Creating…' : 'Create & deploy'}
           </button>
         </>
@@ -637,19 +645,6 @@ function CreateServiceModal({
               )}
             </div>
 
-            <div className="field">
-              <label>Repository URL</label>
-              <input
-                className="input mono"
-                placeholder="https://github.com/you/app.git"
-                value={repoUrl}
-                onChange={(e) => setRepoUrl(e.target.value)}
-                required
-              />
-              <span className="field-hint">
-                Pick a repo above, or paste any Git URL. GitHub URLs use your connected token for private clones.
-              </span>
-            </div>
             <div className="row">
               <div className="field" style={{ flex: 1 }}>
                 <label>Monorepo root directory</label>

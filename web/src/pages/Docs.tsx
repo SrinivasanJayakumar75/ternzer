@@ -91,10 +91,9 @@ const SECTIONS = [
     body: (
       <>
         <p>
-          Choose <strong>Git repository</strong>. Connect GitHub to pick a repository and branch,
-          including private repos, or paste any public Git URL.
+          Choose <strong>Git repository</strong>, then connect GitHub and select the repository and
+          branch. Private repositories use your connected GitHub token.
         </p>
-        <Code>{`https://github.com/your-user/your-app.git`}</Code>
         <p>Set these fields if your repo needs them:</p>
         <ul>
           <li><strong>Branch</strong> — usually <code>main</code> or <code>master</code>.</li>
