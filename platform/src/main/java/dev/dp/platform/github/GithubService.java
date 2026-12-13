@@ -8,6 +8,8 @@ import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.identity.AuthPrincipal;
 import dev.dp.platform.identity.AuthRepo;
 import dev.dp.platform.identity.AuthService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -37,6 +39,8 @@ import java.util.UUID;
  */
 @Service
 public class GithubService {
+
+    private static final Logger log = LoggerFactory.getLogger(GithubService.class);
 
     private static final String AUTHORIZE = "https://github.com/login/oauth/authorize";
     private static final String TOKEN = "https://github.com/login/oauth/access_token";
@@ -186,9 +190,13 @@ public class GithubService {
 
     public List<Repo> repos(AuthPrincipal principal) {
         String token = requireToken(principal);
-        JsonNode array = get(API + "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member", token);
         List<Repo> out = new ArrayList<>();
-        if (array.isArray()) {
+        String base = API + "/user/repos?per_page=100&sort=updated&visibility=all"
+                + "&affiliation=owner,collaborator,organization_member";
+        // Large organisations can have more than one page of repositories.
+        for (int page = 1; page <= 10; page++) {
+            JsonNode array = get(base + "&page=" + page, token);
+            if (!array.isArray() || array.isEmpty()) break;
             for (JsonNode r : array) {
                 out.add(new Repo(
                         r.path("id").asLong(),
@@ -203,7 +211,10 @@ public class GithubService {
                         r.path("updated_at").asText(""),
                         r.path("owner").path("login").asText("")));
             }
+            if (array.size() < 100) break;
         }
+        log.info("GitHub repository list for user {} returned {} repositories",
+                principal == null ? "unknown" : principal.userId(), out.size());
         return out;
     }
 

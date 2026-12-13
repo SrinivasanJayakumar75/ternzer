@@ -370,6 +370,8 @@ function CreateServiceModal({
   const [branches, setBranches] = useState<GithubBranch[]>([]);
   const [repoQuery, setRepoQuery] = useState('');
   const [selectedRepo, setSelectedRepo] = useState('');
+  const [reposLoading, setReposLoading] = useState(false);
+  const [repoError, setRepoError] = useState('');
   const isDatabase = kind === 'DATABASE';
   const isWorker = worker && !isDatabase;
 
@@ -377,10 +379,23 @@ function CreateServiceModal({
     api.githubStatus().then(setGhStatus).catch(() => undefined);
   }, []);
 
+  const loadRepos = useCallback(async () => {
+    setReposLoading(true);
+    setRepoError('');
+    try {
+      setRepos(await api.githubRepos());
+    } catch (err) {
+      setRepos([]);
+      setRepoError(errMsg(err));
+    } finally {
+      setReposLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!ghStatus?.connected || !ghStatus.repoAccess) return;
-    api.githubRepos().then(setRepos).catch(() => undefined);
-  }, [ghStatus?.connected, ghStatus?.repoAccess]);
+    if (!ghStatus?.connected) return;
+    void loadRepos();
+  }, [ghStatus?.connected, loadRepos]);
 
   const filteredRepos = repos.filter(
     (repo) =>
@@ -589,10 +604,24 @@ function CreateServiceModal({
                 )}
               </div>
 
-              {ghStatus?.connected && ghStatus.repoAccess && (
+              {ghStatus?.connected && (
                 <div style={{ marginTop: 12 }}>
+                  {repoError && <div className="alert alert-error">{repoError}</div>}
                   <div className="field">
-                    <label>Search repositories</label>
+                    <div
+                      className="row"
+                      style={{ alignItems: 'center', justifyContent: 'space-between' }}
+                    >
+                      <label>Search repositories</label>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => void loadRepos()}
+                        disabled={reposLoading}
+                      >
+                        {reposLoading ? 'Loading…' : 'Refresh'}
+                      </button>
+                    </div>
                     <input
                       className="input"
                       placeholder="Filter by name or description"
@@ -600,6 +629,20 @@ function CreateServiceModal({
                       onChange={(e) => setRepoQuery(e.target.value)}
                     />
                   </div>
+                  {!reposLoading && !repoError && repos.length === 0 && (
+                    <div className="alert" style={{ marginBottom: 14 }}>
+                      No repositories were returned. Reconnect GitHub and approve repository
+                      access. If your repositories belong to an organisation, its owner may need to
+                      approve Ternzer&apos;s OAuth app.{' '}
+                      <a
+                        href={`/api/v1/auth/github/start?mode=connect&returnTo=${encodeURIComponent(
+                          `/project/${projectId}`,
+                        )}`}
+                      >
+                        Reconnect GitHub
+                      </a>
+                    </div>
+                  )}
                   <div className="field">
                     <label>Repository</label>
                     <select className="select" value={selectedRepo} onChange={(e) => chooseRepo(e.target.value)}>
