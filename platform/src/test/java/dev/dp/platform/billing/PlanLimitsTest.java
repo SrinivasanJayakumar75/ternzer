@@ -20,11 +20,11 @@ class PlanLimitsTest {
         assertThat(PlanLimits.HOBBY.priceMinor()).isEqualTo(38_500);
         assertThat(PlanLimits.PRO.priceMinor()).isEqualTo(179_500);
         assertThat(PlanLimits.HOBBY.usdPriceMinor()).isEqualTo(399);
-        assertThat(PlanLimits.PRO.usdPriceMinor()).isEqualTo(1_799);
+        assertThat(PlanLimits.PRO.usdPriceMinor()).isEqualTo(1_899);
         assertThat(PlanLimits.HOBBY.yearlyPriceMinor()).isEqualTo(462_000);
         assertThat(PlanLimits.PRO.yearlyPriceMinor()).isEqualTo(2_154_000);
         assertThat(PlanLimits.HOBBY.yearlyUsdPriceMinor()).isEqualTo(4_788);
-        assertThat(PlanLimits.PRO.yearlyUsdPriceMinor()).isEqualTo(21_588);
+        assertThat(PlanLimits.PRO.yearlyUsdPriceMinor()).isEqualTo(22_788);
         assertThat(PlanLimits.HOBBY.yearlyPriceMinor()).isEqualTo(PlanLimits.HOBBY.priceMinor() * 12);
         assertThat(PlanLimits.PRO.yearlyPriceMinor()).isEqualTo(PlanLimits.PRO.priceMinor() * 12);
         assertThat(PlanLimits.paid()).containsExactly(PlanLimits.HOBBY, PlanLimits.PRO);

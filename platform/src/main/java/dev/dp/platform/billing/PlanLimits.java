@@ -59,7 +59,7 @@ public final class PlanLimits {
             3);
 
     public static final Limits PRO = new Limits(
-            "pro", "Pro", 179_500L, 1_799L, 2_154_000L, 21_588L,
+            "pro", "Pro", 179_500L, 1_899L, 2_154_000L, 22_788L,
             100, 40,
             4.0, 8192,
             2.0, 4096,

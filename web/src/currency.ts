@@ -1,7 +1,7 @@
 const INR_MONTHLY_PRICES = { hobby: 385, pro: 1795 } as const;
 const INR_YEARLY_PRICES = { hobby: 4620, pro: 21540 } as const;
-export const USD_PRICES = { hobby: 3.99, pro: 17.99 } as const;
-export const USD_YEARLY_PRICES = { hobby: 47.88, pro: 215.88 } as const;
+export const USD_PRICES = { hobby: 3.99, pro: 18.99 } as const;
+export const USD_YEARLY_PRICES = { hobby: 47.88, pro: 227.88 } as const;
 
 export type BillingInterval = 'month' | 'year';
 export type PaidPlan = keyof typeof INR_MONTHLY_PRICES;

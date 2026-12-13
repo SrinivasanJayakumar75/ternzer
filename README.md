@@ -397,9 +397,9 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_POLAR_HOBBY_PRICE_MINOR` | `38500` | Hobby INR reference price; checkout uses the Polar product catalogue |
 | `DP_POLAR_YEARLY_PRICE_MINOR` | `2154000` | Pro yearly INR reference price |
 | `DP_POLAR_HOBBY_YEARLY_PRICE_MINOR` | `462000` | Hobby yearly INR reference price |
-| `DP_POLAR_USD_PRICE_MINOR` | `1799` | Pro USD fallback price used by the Polar setup script |
+| `DP_POLAR_USD_PRICE_MINOR` | `1899` | Pro USD fallback price used by the Polar setup script |
 | `DP_POLAR_HOBBY_USD_PRICE_MINOR` | `399` | Hobby USD fallback price used by the Polar setup script |
-| `DP_POLAR_YEARLY_USD_PRICE_MINOR` | `21588` | Pro yearly USD fallback price |
+| `DP_POLAR_YEARLY_USD_PRICE_MINOR` | `22788` | Pro yearly USD fallback price |
 | `DP_POLAR_HOBBY_YEARLY_USD_PRICE_MINOR` | `4788` | Hobby yearly USD fallback price |
 | `DP_POLAR_CURRENCY` | `inr` | Default/display currency; checkout localizes from the customer IP |
 
