@@ -122,7 +122,9 @@ public class DockerRuntime implements Runtime {
             cmd.add(props.tcpBindIp() + ":" + service.publicPort() + ":" + port + "/tcp");
         }
 
-        if (service.hasHttpRoute() && !hostnames.isEmpty()) {
+        // Single-host mode uses Traefik's file provider. Only the remote runtime uses
+        // Docker-provider labels; emitting both creates duplicate routers with the same name.
+        if (remote && service.hasHttpRoute() && !hostnames.isEmpty()) {
             Map<String, String> labels = new LinkedHashMap<>(
                     Traefik.labels(router, hostnames, port, props.dockerNetwork(), props.traefikEntrypoint()));
             if (props.traefikTls()) {
