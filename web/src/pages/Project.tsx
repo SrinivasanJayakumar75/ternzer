@@ -2,11 +2,14 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
+  AlertEvent,
+  AlertRule,
   Deployment,
   Domain,
   Environment,
   errMsg,
   GithubBranch,
+  MetricSeries,
   GithubRepo,
   GithubStatus,
   Overview,
@@ -980,7 +983,59 @@ function CreateServiceModal({
   );
 }
 
-type Tab = 'deployments' | 'variables' | 'domains' | 'settings';
+function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value >= 10 || unit === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function Sparkline({
+  label,
+  value,
+  points,
+}: {
+  label: string;
+  value: string;
+  points: number[];
+}) {
+  const max = Math.max(...points, 1);
+  const width = 320;
+  const height = 64;
+  const path = points
+    .map((point, index) => {
+      const x = points.length === 1 ? 0 : (index / (points.length - 1)) * width;
+      const y = height - (Math.max(0, point) / max) * (height - 8) - 4;
+      return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  return (
+    <div className="card card-pad" style={{ minWidth: 0 }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span className="note">{label}</span>
+        <b className="mono" style={{ fontSize: 15 }}>
+          {value}
+        </b>
+      </div>
+      {points.length > 0 ? (
+        <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: 64, marginTop: 8 }}>
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        </svg>
+      ) : (
+        <div className="note" style={{ height: 64, display: 'flex', alignItems: 'center' }}>
+          No samples yet.
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Tab = 'deployments' | 'variables' | 'domains' | 'settings' | 'metrics';
 
 function ServicePanel({
   card,
@@ -1019,6 +1074,19 @@ function ServicePanel({
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [autoBusy, setAutoBusy] = useState(false);
+  const [metricsRange, setMetricsRange] = useState<'1h' | '24h' | '7d'>('1h');
+  const [metrics, setMetrics] = useState<MetricSeries | null>(null);
+  const [alerts, setAlerts] = useState<{ rules: AlertRule[]; events: AlertEvent[] }>({
+    rules: [],
+    events: [],
+  });
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [alertMetric, setAlertMetric] = useState('CPU');
+  const [alertThreshold, setAlertThreshold] = useState('80');
+  const [alertWebhook, setAlertWebhook] = useState('');
+  const [alertEmail, setAlertEmail] = useState('');
+  const [alertCooldown, setAlertCooldown] = useState('15');
+  const [alertBusy, setAlertBusy] = useState(false);
 
   // Re-sync only when a different service is opened: the parent polls every few seconds
   // and re-rendering with a fresh card must not wipe edits in progress.
@@ -1052,6 +1120,61 @@ function ServicePanel({
     const timer = window.setInterval(() => void loadDeployments(), 4000);
     return () => window.clearInterval(timer);
   }, [loadDeployments]);
+
+  const loadMetrics = useCallback(async () => {
+    setMetricsLoading(true);
+    try {
+      const [series, alertData] = await Promise.all([
+        api.metrics(service.id, metricsRange),
+        api.alerts(service.id),
+      ]);
+      setMetrics(series);
+      setAlerts(alertData);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setMetricsLoading(false);
+    }
+  }, [service.id, metricsRange]);
+
+  useEffect(() => {
+    if (tab !== 'metrics') return;
+    void loadMetrics();
+    const timer = window.setInterval(() => void loadMetrics(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [tab, loadMetrics]);
+
+  async function addAlert() {
+    setAlertBusy(true);
+    setError('');
+    try {
+      await api.createAlert(service.id, {
+        metric: alertMetric,
+        threshold: alertMetric === 'DEPLOYMENT_FAILED' ? 1 : Number(alertThreshold) || 0,
+        webhookUrl: alertWebhook.trim() || undefined,
+        email: alertEmail.trim() || undefined,
+        cooldownMinutes: Number(alertCooldown) || 15,
+      });
+      setAlertWebhook('');
+      setAlertEmail('');
+      toast('Alert rule created');
+      await loadMetrics();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setAlertBusy(false);
+    }
+  }
+
+  async function removeAlert(rule: AlertRule) {
+    try {
+      await api.deleteAlert(service.id, rule.id);
+      toast('Alert rule deleted');
+      await loadMetrics();
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  }
 
   useEffect(() => {
     if (tab !== 'variables' || envText !== null) return;
@@ -1272,7 +1395,7 @@ function ServicePanel({
       </div>
 
       <div className="tabs" style={{ marginBottom: 16 }}>
-        {(['deployments', 'variables', 'domains', 'settings'] as Tab[]).map((t) => (
+        {(['deployments', 'variables', 'domains', 'metrics', 'settings'] as Tab[]).map((t) => (
           <button key={t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
@@ -1822,6 +1945,201 @@ function ServicePanel({
             <span className="k">Replicas</span>
             <span className="v mono">{service.replicas}</span>
           </div>
+        </div>
+      )}
+
+      {tab === 'metrics' && (
+        <div>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 className="section-title">Metrics</h3>
+              <p className="section-sub">Sampled every 60 seconds. Raw samples are kept for 7 days.</p>
+            </div>
+            <div className="row" style={{ gap: 6 }}>
+              {(['1h', '24h', '7d'] as const).map((range) => (
+                <button
+                  key={range}
+                  className={`btn btn-sm${metricsRange === range ? ' btn-primary' : ''}`}
+                  onClick={() => setMetricsRange(range)}
+                >
+                  {range}
+                </button>
+              ))}
+              <button className="btn btn-sm" onClick={() => void loadMetrics()} disabled={metricsLoading}>
+                {metricsLoading ? 'Loading…' : 'Refresh'}
+              </button>
+            </div>
+          </div>
+
+          <div className="row" style={{ gap: 12, alignItems: 'stretch', flexWrap: 'wrap', marginTop: 12 }}>
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <Sparkline
+                label="CPU"
+                value={`${(metrics?.points.at(-1)?.cpuPercent ?? 0).toFixed(1)}%`}
+                points={(metrics?.points ?? []).map((point) => point.cpuPercent)}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <Sparkline
+                label="Memory"
+                value={formatBytes(metrics?.points.at(-1)?.memoryBytes ?? 0)}
+                points={(metrics?.points ?? []).map((point) => point.memoryBytes)}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <Sparkline
+                label="Network"
+                value={formatBytes(
+                  (metrics?.points.at(-1)?.netRxBytes ?? 0) +
+                    (metrics?.points.at(-1)?.netTxBytes ?? 0),
+                )}
+                points={(metrics?.points ?? []).map(
+                  (point) => point.netRxBytes + point.netTxBytes,
+                )}
+              />
+            </div>
+          </div>
+
+          <div className="divider" />
+
+          <h3 className="section-title">Alert rules</h3>
+          {alerts.rules.length === 0 ? (
+            <p className="note">No alert rules yet.</p>
+          ) : (
+            <div className="table-wrap" style={{ marginBottom: 12 }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Metric</th>
+                    <th>Threshold</th>
+                    <th>Notify</th>
+                    <th>Cooldown</th>
+                    <th>Last fired</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {alerts.rules.map((rule) => (
+                    <tr key={rule.id}>
+                      <td>{rule.metric}</td>
+                      <td>{rule.metric === 'DEPLOYMENT_FAILED' ? 'Any failure' : `${rule.threshold}%`}</td>
+                      <td className="mono" style={{ fontSize: 11 }}>
+                        {rule.webhookUrl ? 'webhook' : ''}
+                        {rule.webhookUrl && rule.email ? ' + ' : ''}
+                        {rule.email ? 'email' : ''}
+                        {!rule.webhookUrl && !rule.email ? 'event only' : ''}
+                      </td>
+                      <td>{rule.cooldownMinutes}m</td>
+                      <td className="dim">{rule.lastFiredAt ? ago(rule.lastFiredAt) : 'never'}</td>
+                      <td className="right">
+                        <button className="btn btn-sm btn-danger" onClick={() => void removeAlert(rule)}>
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="card card-pad" style={{ marginBottom: 14 }}>
+            <div className="row" style={{ gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="field" style={{ minWidth: 170, marginBottom: 0 }}>
+                <label>Metric</label>
+                <select
+                  className="select"
+                  value={alertMetric}
+                  onChange={(e) => setAlertMetric(e.target.value)}
+                >
+                  <option value="CPU">CPU %</option>
+                  <option value="MEMORY">Memory %</option>
+                  <option value="DEPLOYMENT_FAILED">Deployment failed</option>
+                </select>
+              </div>
+              <div className="field" style={{ width: 150, marginBottom: 0 }}>
+                <label>Threshold %</label>
+                <input
+                  className="input mono"
+                  type="number"
+                  min={1}
+                  max={100}
+                  disabled={alertMetric === 'DEPLOYMENT_FAILED'}
+                  value={alertMetric === 'DEPLOYMENT_FAILED' ? '1' : alertThreshold}
+                  onChange={(e) => setAlertThreshold(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ minWidth: 220, flex: 1, marginBottom: 0 }}>
+                <label>Webhook URL</label>
+                <input
+                  className="input mono"
+                  placeholder="https://hooks.slack.com/…"
+                  value={alertWebhook}
+                  onChange={(e) => setAlertWebhook(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ minWidth: 190, marginBottom: 0 }}>
+                <label>Email</label>
+                <input
+                  className="input"
+                  type="email"
+                  placeholder="ops@example.com"
+                  value={alertEmail}
+                  onChange={(e) => setAlertEmail(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ width: 130, marginBottom: 0 }}>
+                <label>Cooldown (min)</label>
+                <input
+                  className="input mono"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  value={alertCooldown}
+                  onChange={(e) => setAlertCooldown(e.target.value)}
+                />
+              </div>
+              <button className="btn btn-primary" disabled={alertBusy} onClick={() => void addAlert()}>
+                {alertBusy ? 'Saving…' : 'Add alert'}
+              </button>
+            </div>
+            <div className="note" style={{ marginTop: 8 }}>
+              Webhook alerts are delivered first. Email requires SMTP to be configured.
+              Alerts also appear in the event list below.
+            </div>
+          </div>
+
+          <h3 className="section-title">Recent alerts</h3>
+          {alerts.events.length === 0 ? (
+            <p className="note">No alerts have fired.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Metric</th>
+                    <th>Message</th>
+                    <th>Delivered</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {alerts.events.map((event) => (
+                    <tr key={event.id}>
+                      <td className="dim">{ago(event.createdAt)}</td>
+                      <td>{event.metric}</td>
+                      <td>{event.message}</td>
+                      <td>
+                        <span className={`chip${event.delivered ? ' chip-ok' : ''}`}>
+                          {event.delivered ? 'delivered' : 'event only'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </Modal>

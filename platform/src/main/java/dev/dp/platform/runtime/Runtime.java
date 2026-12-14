@@ -44,6 +44,9 @@ public interface Runtime {
     /** Last {@code tail} lines of container output. */
     String logs(String containerId, int tail);
 
+    /** Current CPU/memory/network counters, or null when the container is gone. */
+    ContainerStats stats(String containerId);
+
     String ip(String containerId);
 
     int resolvePort(ServiceEntity service, String image);

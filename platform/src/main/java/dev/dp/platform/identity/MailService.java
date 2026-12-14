@@ -28,6 +28,22 @@ public class MailService {
         return host != null && !host.isBlank();
     }
 
+    public boolean sendAlert(String email, String subject, String body) {
+        if (email == null || email.isBlank() || !configured()) return false;
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(from);
+            message.setTo(email);
+            message.setSubject(subject);
+            message.setText(body);
+            mail.send(message);
+            return true;
+        } catch (Exception e) {
+            log.warn("could not send alert email: {}", e.getMessage());
+            return false;
+        }
+    }
+
     public boolean sendPasswordReset(String email, String name, String link) {
         if (!configured()) {
             log.warn("password reset requested but DP_SMTP_HOST is not configured");

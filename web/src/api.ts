@@ -136,6 +136,43 @@ export type Billing = {
 };
 export type ServiceCard = { service: Service; domains: Domain[]; latest: Deployment | null };
 export type Overview = { project: Project; environments: Environment[]; services: ServiceCard[]; usage: Usage };
+export type MetricPoint = {
+  at: string;
+  cpuPercent: number;
+  memoryBytes: number;
+  netRxBytes: number;
+  netTxBytes: number;
+};
+export type MetricSeries = {
+  serviceId: string;
+  range: string;
+  from: string;
+  to: string;
+  points: MetricPoint[];
+};
+export type AlertRule = {
+  id: string;
+  serviceId: string;
+  metric: string;
+  threshold: number;
+  webhookUrl?: string | null;
+  email?: string | null;
+  cooldownMinutes: number;
+  enabled: boolean;
+  lastFiredAt?: string | null;
+  createdAt: string;
+};
+export type AlertEvent = {
+  id: number;
+  ruleId?: string | null;
+  serviceId: string;
+  metric: string;
+  message: string;
+  value?: number | null;
+  delivered: boolean;
+  createdAt: string;
+};
+export type ServiceAlerts = { rules: AlertRule[]; events: AlertEvent[] };
 export type StorageConnection = {
   id: string;
   name: string;
@@ -269,6 +306,17 @@ export const api = {
   env: (id: string) => req<Record<string, string>>(`/services/${id}/env`),
   setEnv: (id: string, values: Record<string, string>) =>
     req<Record<string, string>>(`/services/${id}/env`, { method: 'PUT', body: JSON.stringify(values) }),
+
+  metrics: (serviceId: string, range: '1h' | '24h' | '7d' = '1h') =>
+    req<MetricSeries>(`/services/${serviceId}/metrics?range=${range}`),
+  alerts: (serviceId: string) => req<ServiceAlerts>(`/services/${serviceId}/alerts`),
+  createAlert: (serviceId: string, body: Record<string, unknown>) =>
+    req<AlertRule>(`/services/${serviceId}/alerts`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteAlert: (serviceId: string, ruleId: string) =>
+    req<void>(`/services/${serviceId}/alerts/${ruleId}`, { method: 'DELETE' }),
 
   deploy: (serviceId: string, reason = 'manual deploy') =>
     req<Deployment>(`/services/${serviceId}/deployments`, { method: 'POST', body: JSON.stringify({ reason }) }),

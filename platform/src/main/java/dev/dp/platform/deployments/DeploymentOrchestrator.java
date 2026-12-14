@@ -5,6 +5,7 @@ import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.AuditLog;
 import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.identity.AuthService;
+import dev.dp.platform.metrics.AlertService;
 import dev.dp.platform.networking.Domain;
 import dev.dp.platform.networking.DomainService;
 import dev.dp.platform.runtime.DockerRuntime;
@@ -42,11 +43,12 @@ public class DeploymentOrchestrator {
     private final DpProperties props;
     private final AuthService auth;
     private final StorageService storage;
+    private final AlertService alerts;
 
     public DeploymentOrchestrator(ServiceRepo services, DeploymentRepo deployments, InstanceRepo instances,
                                   DomainService domains, BuildExecutor buildExecutor, Runtime runtime,
                                   AuditLog audit, DpProperties props, AuthService auth,
-                                  StorageService storage) {
+                                  StorageService storage, AlertService alerts) {
         this.services = services;
         this.deployments = deployments;
         this.instances = instances;
@@ -57,6 +59,7 @@ public class DeploymentOrchestrator {
         this.props = props;
         this.auth = auth;
         this.storage = storage;
+        this.alerts = alerts;
     }
 
     @Transactional
@@ -198,6 +201,11 @@ public class DeploymentOrchestrator {
                 instances.setState(i.id(), "FAILED");
             }
             deployments.fail(deploymentId, e.getMessage());
+            try {
+                alerts.deploymentFailed(s.id(), e.getMessage());
+            } catch (Exception alertError) {
+                log.warn("could not deliver deployment alert: {}", alertError.getMessage());
+            }
             audit.record("deployment", deploymentId, "system", "deployment.failed",
                     Map.of("service", s.name(), "seq", d.seq(), "error", String.valueOf(e.getMessage())));
         }

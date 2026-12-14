@@ -1,5 +1,6 @@
 package dev.dp.platform.runtime;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.dp.platform.common.Shell;
 import dev.dp.platform.common.Slug;
@@ -480,6 +481,84 @@ public class DockerRuntime implements Runtime {
     public String logs(String container, int tail) {
         Shell.Result r = Shell.run(Duration.ofSeconds(15), "docker", "logs", "--tail", String.valueOf(tail), container);
         return r.ok() && r.output() != null ? r.output() : "";
+    }
+
+    @Override
+    public ContainerStats stats(String containerId) {
+        if (containerId == null || containerId.isBlank()) return null;
+        Shell.Result r = Shell.run(Duration.ofSeconds(15),
+                "docker", "stats", "--no-stream", "--no-trunc",
+                "--format", "{{json .}}", containerId);
+        if (!r.ok() || r.output() == null || r.output().isBlank()) return null;
+        try {
+            JsonNode node = json.readTree(r.output().trim());
+            String mem = node.path("MemUsage").asText("");
+            String[] memParts = mem.split(" / ", 2);
+            long memory = parseBytes(memParts.length > 0 ? memParts[0] : "0");
+            long limit = parseBytes(memParts.length > 1 ? memParts[1] : "0");
+            String[] net = node.path("NetIO").asText("0 / 0").split(" / ", 2);
+            String[] block = node.path("BlockIO").asText("0 / 0").split(" / ", 2);
+            return new ContainerStats(
+                    parsePercent(node.path("CPUPerc").asText("0%")),
+                    memory,
+                    limit,
+                    parseBytes(net.length > 0 ? net[0] : "0"),
+                    parseBytes(net.length > 1 ? net[1] : "0"),
+                    parseBytes(block.length > 0 ? block[0] : "0"),
+                    parseBytes(block.length > 1 ? block[1] : "0"),
+                    parseInt(node.path("PIDs").asText("0")));
+        } catch (Exception e) {
+            log.debug("cannot parse docker stats for {}: {}", containerId, e.getMessage());
+            return null;
+        }
+    }
+
+    private static double parsePercent(String raw) {
+        try {
+            return Double.parseDouble(raw.replace("%", "").trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static int parseInt(String raw) {
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Docker stats units: B, kB, KB, KiB, MB, MiB, GB, GiB, TB, TiB. */
+    private static long parseBytes(String raw) {
+        if (raw == null) return 0;
+        String value = raw.trim();
+        if (value.isEmpty()) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("([0-9]+(?:\\.[0-9]+)?)\\s*([A-Za-z]+)?").matcher(value);
+        if (!m.find()) return 0;
+        double amount;
+        try {
+            amount = Double.parseDouble(m.group(1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        String unit = m.group(2) == null ? "B" : m.group(2).toLowerCase();
+        double multiplier = switch (unit) {
+            case "b" -> 1d;
+            case "kb" -> 1000d;
+            case "kib" -> 1024d;
+            case "mb" -> 1_000_000d;
+            case "mib" -> 1_048_576d;
+            case "gb" -> 1_000_000_000d;
+            case "gib" -> 1_073_741_824d;
+            case "tb" -> 1_000_000_000_000d;
+            case "tib" -> 1_099_511_627_776d;
+            case "pb" -> 1_000_000_000_000_000d;
+            case "pib" -> 1_125_899_906_842_624d;
+            default -> 1d;
+        };
+        return Math.round(amount * multiplier);
     }
 
     @Override

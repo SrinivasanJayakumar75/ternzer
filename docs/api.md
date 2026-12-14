@@ -96,6 +96,19 @@ as SHA-256 hashes only.
 | GET | `/projects/{id}/environments` | | |
 | POST | `/projects/{id}/environments` | `{ "name": "staging", "kind": "PREVIEW" }` | |
 
+## Metrics and alerts
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/services/{id}/metrics?range=1h\|24h\|7d` | | CPU, memory and network series |
+| GET | `/services/{id}/alerts` | | rules plus recent alert events |
+| POST | `/services/{id}/alerts` | `{ metric, threshold, webhookUrl, email, cooldownMinutes }` | metric is `CPU`, `MEMORY` or `DEPLOYMENT_FAILED` |
+| DELETE | `/services/{id}/alerts/{ruleId}` | | |
+
+Metrics are sampled every 60 seconds by the worker and retained for 7 days. Alert webhooks
+receive a JSON POST with `type`, `metric`, `serviceId`, `message`, `value`, `threshold` and
+`timestamp`. Email alerts use the configured SMTP server.
+
 ## Object storage
 
 | Method | Path | Body | Notes |

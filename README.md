@@ -47,6 +47,8 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | **Cron jobs**: UTC schedules, run-to-completion, run history | ✅ |
 | **Rootless BuildKit** with remote host and mTLS support | ✅ |
 | **S3-compatible object storage connections** with encrypted credentials and env injection | ✅ |
+| **Container metrics** with CPU, memory and network charts | ✅ |
+| **Alert rules** for CPU, memory and deployment failures with webhook/email delivery | ✅ |
 | **Postgres / MySQL / Redis database presets** with generated credentials, named volume and TCP health check | ✅ |
 | **Private services** with stable internal DNS (`dp-svc-…`) and no public HTTP route | ✅ |
 | Optional **host TCP exposure** for databases and raw TCP services | ✅ |
