@@ -136,6 +136,23 @@ export type Billing = {
 };
 export type ServiceCard = { service: Service; domains: Domain[]; latest: Deployment | null };
 export type Overview = { project: Project; environments: Environment[]; services: ServiceCard[]; usage: Usage };
+export type StorageConnection = {
+  id: string;
+  name: string;
+  provider: string;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  accessKey: string;
+  pathStyle: boolean;
+  projectId: string;
+  projectName: string;
+  environmentId: string;
+  environmentName: string;
+  serviceId?: string | null;
+  serviceName?: string | null;
+  createdAt: string;
+};
 export type Member = { userId: string; name: string; email: string; role: string; joinedAt: string };
 export type ApiToken = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt?: string | null };
 export type PublicConfig = {
@@ -231,6 +248,15 @@ export const api = {
   overview: (id: string) => req<Overview>(`/projects/${id}/overview`),
   createEnvironment: (projectId: string, name: string, kind: string) =>
     req<Environment>(`/projects/${projectId}/environments`, { method: 'POST', body: JSON.stringify({ name, kind }) }),
+
+  storage: () => req<StorageConnection[]>('/storage'),
+  createStorage: (body: Record<string, unknown>) =>
+    req<StorageConnection>('/storage', { method: 'POST', body: JSON.stringify(body) }),
+  deleteStorage: (id: string) => req<void>(`/storage/${id}`, { method: 'DELETE' }),
+  linkStorage: (storageId: string, serviceId: string) =>
+    req<void>(`/storage/${storageId}/link/${serviceId}`, { method: 'POST' }),
+  unlinkStorage: (storageId: string, serviceId: string) =>
+    req<void>(`/storage/${storageId}/link/${serviceId}`, { method: 'DELETE' }),
 
   createService: (body: Record<string, unknown>) =>
     req<{ service: Service; domains: Domain[] }>('/services', { method: 'POST', body: JSON.stringify(body) }),

@@ -46,6 +46,11 @@
       "permanent": false
     },
     {
+      "source": "/storage",
+      "destination": "https://console.ternzer.com/storage",
+      "permanent": false
+    },
+    {
       "source": "/team/:path*",
       "destination": "https://console.ternzer.com/team/:path*",
       "permanent": false

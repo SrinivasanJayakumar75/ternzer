@@ -12,6 +12,7 @@ import dev.dp.platform.runtime.Runtime;
 import dev.dp.platform.services.ServiceEntity;
 import dev.dp.platform.services.ServiceRepo;
 import dev.dp.platform.services.Volume;
+import dev.dp.platform.storage.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -40,10 +41,12 @@ public class DeploymentOrchestrator {
     private final AuditLog audit;
     private final DpProperties props;
     private final AuthService auth;
+    private final StorageService storage;
 
     public DeploymentOrchestrator(ServiceRepo services, DeploymentRepo deployments, InstanceRepo instances,
                                   DomainService domains, BuildExecutor buildExecutor, Runtime runtime,
-                                  AuditLog audit, DpProperties props, AuthService auth) {
+                                  AuditLog audit, DpProperties props, AuthService auth,
+                                  StorageService storage) {
         this.services = services;
         this.deployments = deployments;
         this.instances = instances;
@@ -53,6 +56,7 @@ public class DeploymentOrchestrator {
         this.audit = audit;
         this.props = props;
         this.auth = auth;
+        this.storage = storage;
     }
 
     @Transactional
@@ -126,6 +130,8 @@ public class DeploymentOrchestrator {
 
             deployments.markStarted(deploymentId, "DEPLOYING");
             Map<String, String> env = services.envMap(s.id());
+            // Linked object storage credentials are platform-managed and override manual keys.
+            env.putAll(storage.envForService(s.id()));
             List<Volume> volumes = services.listVolumes(s.id());
             // Custom hostnames only become routable after ownership verification. This prevents
             // someone from claiming a hostname they do not control just by pointing DNS at us.

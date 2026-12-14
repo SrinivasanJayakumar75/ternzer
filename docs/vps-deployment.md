@@ -437,6 +437,35 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml \
 BuildKit cache is garbage-collected below `DP_BUILD_CACHE_MB` (default 10240 MB).
 Never expose port `1234` publicly; restrict it to the worker IP.
 
+## Object storage connections
+
+Ternzer can connect a service to an S3-compatible bucket. This works on a single VPS
+because the bucket lives outside the host.
+
+Cloudflare R2 setup:
+
+1. Create an R2 bucket.
+2. Create an R2 API token scoped to that bucket with object read/write access.
+3. In the console, open **Object storage → New connection**.
+4. Use:
+
+```text
+Endpoint: https://<account-id>.r2.cloudflarestorage.com
+Region:   auto
+Bucket:   <bucket-name>
+Path-style: on
+```
+
+5. Link the bucket to a service in the same environment.
+6. Redeploy the service.
+
+The linked service receives `S3_*` and `AWS_*` variables at deploy time. The secret is
+encrypted with `DP_SECRET_KEY` and is never returned by the API. The bucket is not deleted
+when the connection is deleted.
+
+For browser uploads, configure the R2 bucket CORS policy to allow your application origin.
+For server-side uploads, no CORS policy is needed.
+
 ## Service deletion and orphan cleanup
 
 Deleting a service removes its containers, Traefik routes, Docker volumes, platform-built

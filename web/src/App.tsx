@@ -15,6 +15,7 @@ import ResetPassword from './pages/ResetPassword';
 import Projects from './pages/Projects';
 import Project from './pages/Project';
 import Domains from './pages/Domains';
+import Storage from './pages/Storage';
 import Billing from './pages/Billing';
 import TeamMembers from './pages/TeamMembers';
 import TeamTokens from './pages/TeamTokens';
@@ -120,6 +121,7 @@ export default function App() {
             <Route path="/app" element={<Projects />} />
             <Route path="/project/:id" element={<Project />} />
             <Route path="/domains" element={<Domains />} />
+            <Route path="/storage" element={<Storage />} />
             <Route path="/billing" element={<Billing />} />
             <Route path="/team/members" element={<TeamMembers />} />
             <Route path="/team/tokens" element={<TeamTokens />} />

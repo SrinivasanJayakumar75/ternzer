@@ -13,6 +13,7 @@ const NAV_SECTIONS = [
     items: [
       { to: '/app', label: 'Projects', icon: 'grid', end: true },
       { to: '/domains', label: 'Domains', icon: 'globe' },
+      { to: '/storage', label: 'Object storage', icon: 'box' },
     ],
   },
   {
@@ -106,7 +107,9 @@ export function AppShell() {
       ? [{ label: 'Billing' }]
       : parts[0] === 'domains'
         ? [{ label: 'Domains' }]
-        : [{ label: 'Projects', to: '/app' }];
+        : parts[0] === 'storage'
+          ? [{ label: 'Object storage' }]
+          : [{ label: 'Projects', to: '/app' }];
   if (parts[0] === 'project') {
     crumbs.push({ label: projectNames[parts[1]] ?? 'Project' });
   } else if (parts[0] === 'team') {

@@ -44,7 +44,10 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | **GitHub repository + branch picker** (public and private repos via OAuth token) | ✅ |
 | **Monorepo builds**: repository root directory + Dockerfile path | ✅ |
 | **Background workers**: long-running processes with no HTTP route | ✅ |
-| **Postgres / MySQL database presets** with generated credentials, named volume and TCP health check | ✅ |
+| **Cron jobs**: UTC schedules, run-to-completion, run history | ✅ |
+| **Rootless BuildKit** with remote host and mTLS support | ✅ |
+| **S3-compatible object storage connections** with encrypted credentials and env injection | ✅ |
+| **Postgres / MySQL / Redis database presets** with generated credentials, named volume and TCP health check | ✅ |
 | **Private services** with stable internal DNS (`dp-svc-…`) and no public HTTP route | ✅ |
 | Optional **host TCP exposure** for databases and raw TCP services | ✅ |
 | Immutable, numbered deployments + audit trail | ✅ |

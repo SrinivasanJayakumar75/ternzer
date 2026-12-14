@@ -96,6 +96,20 @@ as SHA-256 hashes only.
 | GET | `/projects/{id}/environments` | | |
 | POST | `/projects/{id}/environments` | `{ "name": "staging", "kind": "PREVIEW" }` | |
 
+## Object storage
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/storage` | | connections for the active team, including linked service |
+| POST | `/storage` | `{ environmentId, name, provider, endpoint, region, bucket, accessKey, secretKey, pathStyle }` | credentials are encrypted; secret is never returned |
+| DELETE | `/storage/{id}` | | deletes the connection, not the bucket |
+| POST | `/storage/{id}/link/{serviceId}` | | links one service in the same environment |
+| DELETE | `/storage/{id}/link/{serviceId}` | | unlinks the service |
+
+A linked service receives `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`,
+`S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, and matching `AWS_*` variables on its next
+deployment. Redeploy the service after linking.
+
 ## Services
 
 | Method | Path | Body | Notes |
@@ -118,7 +132,7 @@ Create-service body:
 {
   "environmentId": "uuid (required)",
   "name": "api",
-  "kind": "APP | WORKER | DATABASE",
+  "kind": "APP | WORKER | CRON | DATABASE",
   "source": "IMAGE | GIT",
   "imageRef": "traefik/whoami",
   "repoUrl": "https://github.com/user/repo",
@@ -144,6 +158,8 @@ Create-service body:
 - The resolved port is used consistently for the container, the health check and the Traefik route.
 - `privateService: true` gives the service a stable internal hostname but no public HTTP route.
 - `kind: WORKER` runs a long-lived process with no port, route, health-check path, or domain.
+- `kind: CRON` runs on `cronExpression` (UTC five-field expression), executes to completion,
+  and stores its runtime output in the deployment log.
   It is always private; success means the container is still running after startup.
 - `rootDirectory` selects the Docker build context for monorepos. `dockerfilePath` is relative
   to that root; when blank, `Dockerfile` or a generated file is used.
@@ -167,7 +183,7 @@ Database preset body:
 }
 ```
 
-`databaseEngine` is `POSTGRES` or `MYSQL`. The service is created as a private
+`databaseEngine` is `POSTGRES`, `MYSQL` or `REDIS`. The service is created as a private
 `DATABASE` with the correct image/port, generated `POSTGRES_*` or `MYSQL_*` environment
 variables, a TCP health check, and a named `data` volume. The generated password is
 returned by `GET /services/{id}/env`. Database services cannot be made public.
