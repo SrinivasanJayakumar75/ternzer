@@ -1,0 +1,28 @@
+# Remote runtime host overlay.
+#
+# Use with a separate Docker host that runs Traefik and customer containers.
+# Client certificates live in ./data/runtime/certs: ca.pem, cert.pem, key.pem.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f docker-compose.remote.yml up -d --build
+#
+# Set DOCKER_HOST to the runtime daemon, for example:
+#   DOCKER_HOST=tcp://10.0.0.20:2376
+services:
+  api:
+    environment:
+      DP_RUNTIME_MODE: remote
+      DOCKER_HOST: ${DOCKER_HOST:?set DOCKER_HOST to the runtime host}
+      DOCKER_TLS_VERIFY: ${DOCKER_TLS_VERIFY:-1}
+      DOCKER_CERT_PATH: /certs
+    volumes:
+      - ./data/runtime/certs:/certs:ro
+
+  worker:
+    environment:
+      DP_RUNTIME_MODE: remote
+      DOCKER_HOST: ${DOCKER_HOST:?set DOCKER_HOST to the runtime host}
+      DOCKER_TLS_VERIFY: ${DOCKER_TLS_VERIFY:-1}
+      DOCKER_CERT_PATH: /certs
+    volumes:
+      - ./data/runtime/certs:/certs:ro

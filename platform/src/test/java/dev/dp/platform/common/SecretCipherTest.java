@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SecretCipherTest {
 
     private static DpProperties props(String secretKey) {
-        return new DpProperties("", "", "", "", "", "", 0, 0, 0, 0, 2048, 2.0, 1, "local", "", false, "", "",
+        return new DpProperties("", "", "", "", "", "", 0, 0, 0, 0, 2048, 2.0, 1, "local", "", "local", false, "", "",
                 false, false, true, "", "", secretKey, "web", false, "le", "test", 10, 15,
                 new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
                 30000, 30999, "0.0.0.0", "", "", "", "", "", "");

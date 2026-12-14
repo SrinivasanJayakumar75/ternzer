@@ -369,8 +369,12 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_BUILD_TIMEOUT_MINUTES` | `20` | Max build duration |
 | `DP_BUILD_MODE` | `local` | `buildkit` runs Dockerfiles in rootless BuildKit; `local` uses the host daemon |
 | `DP_BUILDKIT_HOST` | — | BuildKit gRPC endpoint, e.g. `tcp://buildkit:1234` or a separate build host |
+| `DP_BUILDKIT_CA` / `CERT` / `KEY` | — | Client mTLS files for a remote BuildKit host |
 | `DP_BUILD_MEMORY_MB` / `DP_BUILD_CPU_LIMIT` | `2048` / `2.0` | BuildKit container resource limits |
 | `DP_BUILD_CONCURRENCY` | `1` | Maximum simultaneous builds |
+| `DP_BUILD_CACHE_MB` | `10240` | BuildKit cache garbage-collection target |
+| `DP_RUNTIME_MODE` | `local` | `remote` uses a separate Docker host over TLS |
+| `DOCKER_HOST` / `DOCKER_TLS_VERIFY` | — | Remote Docker endpoint for `DP_RUNTIME_MODE=remote` |
 | `DP_WORKER_ENABLED` | `true` | `false` on API-only instances |
 | `DP_ENV` | `development` | Set to `production` for startup security checks |
 | `DP_COOKIE_SECURE` | `false` | Set `true` when the dashboard is HTTPS |

@@ -8,6 +8,7 @@ import dev.dp.platform.github.GithubService;
 import dev.dp.platform.services.ServiceEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -29,15 +30,25 @@ import java.util.stream.Stream;
 public class BuildExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(BuildExecutor.class);
+    private static final long MAX_BUILD_CONTEXT_BYTES = 1024L * 1024 * 1024;
 
     private final DpProperties props;
     private final BuildRepo builds;
     private final Semaphore buildSlots;
+    private final String buildkitCa;
+    private final String buildkitCert;
+    private final String buildkitKey;
 
-    public BuildExecutor(DpProperties props, BuildRepo builds) {
+    public BuildExecutor(DpProperties props, BuildRepo builds,
+                         @Value("${dp.buildkit-ca:}") String buildkitCa,
+                         @Value("${dp.buildkit-cert:}") String buildkitCert,
+                         @Value("${dp.buildkit-key:}") String buildkitKey) {
         this.props = props;
         this.builds = builds;
         this.buildSlots = new Semaphore(Math.max(1, props.buildConcurrency()));
+        this.buildkitCa = buildkitCa;
+        this.buildkitCert = buildkitCert;
+        this.buildkitKey = buildkitKey;
     }
 
     public Path logFile(UUID deploymentId) {
@@ -80,6 +91,10 @@ public class BuildExecutor {
             }
 
             Path context = buildContext(service, work);
+            long contextBytes = contextSize(context);
+            if (contextBytes > MAX_BUILD_CONTEXT_BYTES) {
+                throw new IllegalStateException("build context is larger than 1 GB");
+            }
             Path dockerfile = resolveDockerfile(service, context);
             if ("buildkit".equalsIgnoreCase(props.buildMode())) {
                 buildWithBuildkit(work, context, dockerfile, image, logPath);
@@ -187,13 +202,23 @@ public class BuildExecutor {
             throw new IllegalStateException("DP_BUILDKIT_HOST is required when DP_BUILD_MODE=buildkit");
         }
         Path archive = work.resolve("image.tar");
-        List<String> build = List.of(
-                "buildctl", "--addr", host, "build",
+        List<String> build = new ArrayList<>(List.of("buildctl", "--addr", host));
+        boolean anyTls = notBlank(buildkitCa) || notBlank(buildkitCert) || notBlank(buildkitKey);
+        if (anyTls) {
+            if (!notBlank(buildkitCa) || !notBlank(buildkitCert) || !notBlank(buildkitKey)) {
+                throw new IllegalStateException(
+                        "DP_BUILDKIT_CA, DP_BUILDKIT_CERT and DP_BUILDKIT_KEY must be set together");
+            }
+            build.addAll(List.of("--tlscacert", buildkitCa, "--tlscert", buildkitCert,
+                    "--tlskey", buildkitKey));
+        }
+        build.addAll(List.of(
+                "build",
                 "--frontend", "dockerfile.v0",
                 "--local", "context=" + context,
                 "--local", "dockerfile=" + dockerfile.getParent(),
                 "--opt", "filename=" + dockerfile.getFileName(),
-                "--output", "type=docker,dest=" + archive + ",name=" + image);
+                "--output", "type=docker,dest=" + archive + ",name=" + image));
         int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
         if (exit != 0) throw new IllegalStateException("buildkit build failed (exit " + exit + ")");
 
@@ -205,6 +230,24 @@ public class BuildExecutor {
         } catch (IOException e) {
             log.warn("could not remove build archive {}: {}", archive, e.getMessage());
         }
+    }
+
+    private static long contextSize(Path context) {
+        try (Stream<Path> paths = Files.walk(context)) {
+            return paths.filter(Files::isRegularFile).mapToLong(path -> {
+                try {
+                    return Files.size(path);
+                } catch (IOException e) {
+                    return 0L;
+                }
+            }).sum();
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot measure build context: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
     }
 
     /** Builds run on a dedicated bridge, not on the control-plane or customer networks. */

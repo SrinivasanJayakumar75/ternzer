@@ -1,0 +1,31 @@
+# BuildKit mTLS overlay.
+#
+# Generate certs with scripts/buildkit-certs.sh, then deploy with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f docker-compose.buildkit-tls.yml up -d --build
+#
+# The worker gets the CA + client certificate. BuildKit gets the CA + server
+# certificate. Never expose BuildKit without this overlay unless it is on a
+# private network restricted to the worker.
+services:
+  buildkit:
+    command:
+      - --addr
+      - tcp://0.0.0.0:1234
+      - --oci-worker-no-process-sandbox
+      - --oci-worker-gc
+      - --oci-worker-gc-keepstorage
+      - "${DP_BUILD_CACHE_MB:-10240}"
+      - --tlscacert=/certs/ca.pem
+      - --tlscert=/certs/server-cert.pem
+      - --tlskey=/certs/server-key.pem
+    volumes:
+      - ./data/buildkit/certs:/certs:ro
+
+  worker:
+    environment:
+      DP_BUILDKIT_CA: /certs/ca.pem
+      DP_BUILDKIT_CERT: /certs/client-cert.pem
+      DP_BUILDKIT_KEY: /certs/client-key.pem
+    volumes:
+      - ./data/buildkit/certs:/certs:ro

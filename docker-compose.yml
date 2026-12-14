@@ -48,6 +48,9 @@ services:
       - --addr
       - tcp://0.0.0.0:1234
       - --oci-worker-no-process-sandbox
+      - --oci-worker-gc
+      - --oci-worker-gc-keepstorage
+      - "${DP_BUILD_CACHE_MB:-10240}"
     security_opt:
       - seccomp=unconfined
       - apparmor=unconfined

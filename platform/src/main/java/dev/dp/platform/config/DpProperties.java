@@ -19,6 +19,7 @@ public record DpProperties(
         int buildConcurrency,
         String buildMode,
         String buildkitHost,
+        String runtimeMode,
         boolean workerEnabled,
         String dashboardUrl,
         String ingressIp,

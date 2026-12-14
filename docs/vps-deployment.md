@@ -358,6 +358,85 @@ authentication; never expose it to the public internet. The worker still imports
 resulting image into the runtime Docker daemon, but customer Dockerfile steps never run
 on that daemon.
 
+### Optional split runtime host
+
+For stronger isolation, run customer containers and Traefik on a separate VPS. The control
+plane keeps Postgres, API, worker and the console.
+
+1. Provision the runtime VPS and install Docker.
+2. Generate Docker TLS certificates on the control plane:
+
+```bash
+RUNTIME_DNS=runtime.example.com RUNTIME_IP=203.0.113.20 \
+  bash scripts/runtime-certs.sh
+```
+
+3. Copy `data/runtime/certs/ca.pem`, `server-cert.pem` and `server-key.pem` to
+   `/etc/docker/certs/` on the runtime host. Configure `/etc/docker/daemon.json`:
+
+```json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2376"],
+  "tlsverify": true,
+  "tlscacert": "/etc/docker/certs/ca.pem",
+  "tlscert": "/etc/docker/certs/server-cert.pem",
+  "tlskey": "/etc/docker/certs/server-key.pem"
+}
+```
+
+Restart Docker, then allow port `2376` only from the control-plane IP.
+
+4. Copy `docker-compose.runtime.yml` to the runtime host and start it:
+
+```bash
+DP_ACME_EMAIL=ops@example.com docker compose -f docker-compose.runtime.yml up -d
+```
+
+5. On the control plane, keep `data/runtime/certs/ca.pem`, `cert.pem` and `key.pem`,
+   then set:
+
+```env
+DP_RUNTIME_MODE=remote
+DOCKER_HOST=tcp://203.0.113.20:2376
+DOCKER_TLS_VERIFY=1
+DP_INGRESS_IP=203.0.113.20
+```
+
+6. Deploy with the remote overlay:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  -f docker-compose.remote.yml up -d --build
+```
+
+DNS:
+
+- `console.example.com` → control-plane IP
+- `*.apps.example.com` and customer custom domains → runtime IP
+
+The control-plane Traefik only serves the console. The runtime Traefik discovers customer
+containers through the Docker provider and terminates their TLS.
+
+### BuildKit mTLS and cache limits
+
+For a remote BuildKit host, generate certificates:
+
+```bash
+BUILDKIT_DNS=build.example.com BUILDKIT_IP=203.0.113.30 \
+  bash scripts/buildkit-certs.sh
+```
+
+Copy the server cert/key and CA to the BuildKit host. Keep the client cert/key and CA on
+the control plane. Deploy with:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  -f docker-compose.buildkit-tls.yml up -d --build
+```
+
+BuildKit cache is garbage-collected below `DP_BUILD_CACHE_MB` (default 10240 MB).
+Never expose port `1234` publicly; restrict it to the worker IP.
+
 ## Service deletion and orphan cleanup
 
 Deleting a service removes its containers, Traefik routes, Docker volumes, platform-built

@@ -11,7 +11,14 @@ fi
 
 bash scripts/preflight-prod.sh
 
+runtime_mode=$(grep -E '^DP_RUNTIME_MODE=' .env | tail -n1 | cut -d= -f2- | tr -d '"' || true)
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
+if [ "$runtime_mode" = "remote" ]; then
+  COMPOSE+=(-f docker-compose.remote.yml)
+fi
+if [ -f data/buildkit/certs/ca.pem ]; then
+  COMPOSE+=(-f docker-compose.buildkit-tls.yml)
+fi
 
 # Create this as the deploy user so host-side backup/restore scripts can write here.
 mkdir -p backups

@@ -48,6 +48,7 @@ public class DockerRuntime implements Runtime {
 
     private final DpProperties props;
     private final ObjectMapper json;
+    private final boolean remote;
     private final HttpClient http = HttpClient.newBuilder()
             .proxy(HttpClient.Builder.NO_PROXY)
             // Health checks must speak plain HTTP/1.1: the JDK client otherwise attempts an
@@ -59,6 +60,7 @@ public class DockerRuntime implements Runtime {
     public DockerRuntime(DpProperties props, ObjectMapper json) {
         this.props = props;
         this.json = json;
+        this.remote = "remote".equalsIgnoreCase(props.runtimeMode());
     }
 
     @Override
@@ -120,11 +122,17 @@ public class DockerRuntime implements Runtime {
         }
 
         if (service.hasHttpRoute() && !hostnames.isEmpty()) {
-            Traefik.labels(router, hostnames, port, props.dockerNetwork(), props.traefikEntrypoint())
-                    .forEach((k, v) -> {
-                        cmd.add("--label");
-                        cmd.add(k + "=" + v);
-                    });
+            Map<String, String> labels = new LinkedHashMap<>(
+                    Traefik.labels(router, hostnames, port, props.dockerNetwork(), props.traefikEntrypoint()));
+            if (props.traefikTls()) {
+                labels.put("traefik.http.routers." + router + ".tls", "true");
+                labels.put("traefik.http.routers." + router + ".tls.certresolver",
+                        props.traefikCertResolver());
+            }
+            labels.forEach((k, v) -> {
+                cmd.add("--label");
+                cmd.add(k + "=" + v);
+            });
         }
 
         env.forEach((k, v) -> {
@@ -154,6 +162,10 @@ public class DockerRuntime implements Runtime {
     public void awaitHealthy(ServiceEntity service, String containerId, int port) {
         if (service.isWorker()) {
             awaitWorkerRunning(service, containerId);
+            return;
+        }
+        if (remote) {
+            awaitRemoteHealthy(service, containerId, port);
             return;
         }
         if (service.isDatabase()) {
@@ -187,6 +199,90 @@ public class DockerRuntime implements Runtime {
         throw new IllegalStateException(
                 "health check did not pass within " + props.startupGraceSeconds() + "s at " + uri
                         + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+    }
+
+    /**
+     * When the runtime is a separate Docker host, the API/worker cannot reach container
+     * bridge IPs. Probe from a disposable container on the runtime's dp-probe network.
+     */
+    private void awaitRemoteHealthy(ServiceEntity service, String containerId, int port) {
+        String target = containerNameOf(containerId);
+        if (service.isDatabase()) {
+            ensureImage("busybox:1.36");
+            long grace = Math.max(props.startupGraceSeconds(), DATABASE_STARTUP_GRACE_SECONDS);
+            long deadline = System.nanoTime() + Duration.ofSeconds(grace).toNanos();
+            while (System.nanoTime() < deadline) {
+                assertRunning(containerId, "before accepting TCP connections");
+                if (remoteTcpProbe(target, port)) {
+                    log.info("service {} database is accepting connections at {}:{}", service.name(), target, port);
+                    return;
+                }
+                sleep(1000);
+            }
+            throw new IllegalStateException(
+                    "TCP health check did not pass within " + grace + "s at " + target + ":" + port
+                            + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+        }
+
+        String path = service.healthcheckPath() == null ? "/" : service.healthcheckPath();
+        if (!path.startsWith("/")) path = "/" + path;
+        String url = "http://" + target + ":" + port + path;
+        ensureImage("curlimages/curl:8.12.1");
+        long deadline = System.nanoTime() + Duration.ofSeconds(props.startupGraceSeconds()).toNanos();
+        while (System.nanoTime() < deadline) {
+            assertRunning(containerId, "before becoming healthy");
+            int status = remoteHttpProbe(url);
+            if (status > 0 && status < 500) {
+                log.info("service {} healthy at {} (status {})", service.name(), url, status);
+                return;
+            }
+            sleep(1000);
+        }
+        throw new IllegalStateException(
+                "health check did not pass within " + props.startupGraceSeconds() + "s at " + url
+                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+    }
+
+    private int remoteHttpProbe(String url) {
+        Shell.Result r = Shell.run(Duration.ofSeconds(20),
+                "docker", "run", "--rm",
+                "--network", props.probeNetwork(),
+                "--security-opt", "no-new-privileges:true",
+                "--cap-drop", "ALL",
+                "curlimages/curl:8.12.1",
+                "-s", "-o", "/dev/null", "--max-time", "2", "-w", "%{http_code}", url);
+        if (!r.ok() || r.output() == null) return -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{3})\\s*$").matcher(r.output().trim());
+        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    private boolean remoteTcpProbe(String target, int port) {
+        Shell.Result r = Shell.run(Duration.ofSeconds(20),
+                "docker", "run", "--rm",
+                "--network", props.probeNetwork(),
+                "--security-opt", "no-new-privileges:true",
+                "--cap-drop", "ALL",
+                "busybox:1.36",
+                "nc", "-z", "-w", "2", target, String.valueOf(port));
+        return r.ok();
+    }
+
+    private void assertRunning(String containerId, String phase) {
+        String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+        if (!"true".equals(running)) {
+            throw new IllegalStateException("container exited " + phase + ":\n"
+                    + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+        }
+    }
+
+    private static String containerNameOf(String containerId) {
+        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.Name}}", containerId);
+        if (!r.ok() || r.output() == null) {
+            throw new IllegalStateException("cannot inspect container name: " + r.output());
+        }
+        String name = r.output().trim();
+        while (name.startsWith("/")) name = name.substring(1);
+        return name;
     }
 
     /** Workers have no listener: success means the process is still running after a short startup window. */
@@ -241,6 +337,11 @@ public class DockerRuntime implements Runtime {
             log.info("service {} has no public HTTP route", service.name());
             return;
         }
+        if (remote) {
+            // Traefik runs beside the remote Docker daemon and discovers these labels.
+            log.info("published route {} through remote Traefik", routerName(service, deployment));
+            return;
+        }
         // Route by container name, not IP: names are stable across daemon restarts and
         // resolved by Docker's embedded DNS on the shared network.
         publishRoute(deployment.id(), routerName(service, deployment), domains,
@@ -249,6 +350,7 @@ public class DockerRuntime implements Runtime {
 
     /** Writes a Traefik file-provider document. Routing is data, not nginx config. */
     private void publishRoute(java.util.UUID deploymentId, String router, List<Domain> domains, String target, int port) {
+        if (remote) return;
         if (domains == null || domains.isEmpty()) return;
         try {
             Path dir = Path.of(props.dataDir(), "traefik", "dynamic");
@@ -267,6 +369,7 @@ public class DockerRuntime implements Runtime {
     }
 
     private void deleteRoute(java.util.UUID deploymentId) {
+        if (remote) return;
         try {
             Files.deleteIfExists(Path.of(props.dataDir(), "traefik", "dynamic", "dp-" + deploymentId + ".yml"));
         } catch (IOException e) {

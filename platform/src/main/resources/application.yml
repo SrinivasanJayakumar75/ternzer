@@ -64,6 +64,10 @@ dp:
   build-concurrency: ${DP_BUILD_CONCURRENCY:1}
   build-mode: ${DP_BUILD_MODE:local}
   buildkit-host: ${DP_BUILDKIT_HOST:}
+  buildkit-ca: ${DP_BUILDKIT_CA:}
+  buildkit-cert: ${DP_BUILDKIT_CERT:}
+  buildkit-key: ${DP_BUILDKIT_KEY:}
+  runtime-mode: ${DP_RUNTIME_MODE:local}
   worker-enabled: ${DP_WORKER_ENABLED:true}
   dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
   ingress-ip: ${DP_INGRESS_IP:}

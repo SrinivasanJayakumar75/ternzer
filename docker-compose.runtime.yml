@@ -1,0 +1,49 @@
+# Runtime host for Ternzer's split-host mode.
+#
+# This file runs on the customer-runtime VPS, not on the control-plane VPS.
+# It routes customer containers through the Docker provider and terminates TLS.
+#
+#   cp docker-compose.runtime.yml /srv/ternzer-runtime/
+#   DP_ACME_EMAIL=ops@example.com docker compose -f docker-compose.runtime.yml up -d
+#
+# DNS: console.<domain> -> control-plane IP
+#      *.<apps-domain> and custom domains -> this runtime host
+name: ternzer-runtime
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  traefik:
+    image: traefik:v3.5
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=dp-apps
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.web.http.redirections.entrypoint.permanent=true
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${DP_ACME_EMAIL:?set DP_ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --log.level=INFO
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./data/traefik/acme:/acme
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: always
+    logging: *default-logging
+    networks: [apps]
+
+networks:
+  apps:
+    name: dp-apps
+  probe:
+    name: dp-probe
