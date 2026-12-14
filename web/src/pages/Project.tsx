@@ -23,6 +23,10 @@ import { LogDrawer } from '../components/LogDrawer';
 import { Modal } from '../components/Modal';
 import { Status, busyStatus } from '../components/Status';
 
+function publicUrl(hostname: string) {
+  return `${window.location.protocol === 'https:' ? 'https' : 'http'}://${hostname}`;
+}
+
 function ago(iso?: string | null) {
   if (!iso) return '—';
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -210,7 +214,7 @@ export default function Project() {
             {card.domains[0] ? (
               <a
                 className="service-link"
-                href={`http://${card.domains[0].hostname}`}
+                href={publicUrl(card.domains[0].hostname)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1538,7 +1542,7 @@ function ServicePanel({
                   {card.domains.map((domain) => (
                     <tr key={domain.id}>
                       <td>
-                        <a className="service-link" href={`http://${domain.hostname}`} target="_blank" rel="noreferrer">
+                        <a className="service-link" href={publicUrl(domain.hostname)} target="_blank" rel="noreferrer">
                           {domain.hostname} ↗
                         </a>
                       </td>
