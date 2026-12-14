@@ -17,6 +17,8 @@ public record DpProperties(
         int buildMemoryMb,
         double buildCpuLimit,
         int buildConcurrency,
+        String buildMode,
+        String buildkitHost,
         boolean workerEnabled,
         String dashboardUrl,
         String ingressIp,

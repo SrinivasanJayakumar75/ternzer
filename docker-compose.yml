@@ -42,6 +42,26 @@ services:
     logging: *default-logging
     networks: [apps]
 
+  buildkit:
+    image: moby/buildkit:v0.16.0-rootless
+    command:
+      - --addr
+      - tcp://0.0.0.0:1234
+      - --oci-worker-no-process-sandbox
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/fuse
+    cpus: "${DP_BUILD_CPU_LIMIT:-2.0}"
+    mem_limit: "${DP_BUILD_MEMORY_MB:-2048}m"
+    pids_limit: 512
+    volumes:
+      - buildkit-cache:/home/user/.local/share/buildkit
+    restart: unless-stopped
+    logging: *default-logging
+    networks: [build]
+
   api:
     build: ./platform
     image: dp/platform:dev
@@ -134,6 +154,8 @@ services:
       DP_BUILD_MEMORY_MB: ${DP_BUILD_MEMORY_MB:-2048}
       DP_BUILD_CPU_LIMIT: ${DP_BUILD_CPU_LIMIT:-2.0}
       DP_BUILD_CONCURRENCY: ${DP_BUILD_CONCURRENCY:-1}
+      DP_BUILD_MODE: ${DP_BUILD_MODE:-buildkit}
+      DP_BUILDKIT_HOST: ${DP_BUILDKIT_HOST:-tcp://buildkit:1234}
       DP_SECRET_KEY: ${DP_SECRET_KEY:-}
       DP_TRAEFIK_ENTRYPOINT: ${DP_TRAEFIK_ENTRYPOINT:-web}
       DP_TRAEFIK_TLS: ${DP_TRAEFIK_TLS:-false}
@@ -159,7 +181,9 @@ services:
         condition: service_healthy
       api:
         condition: service_started
-    networks: [control, apps, probe]
+      buildkit:
+        condition: service_started
+    networks: [control, apps, probe, build]
 
   web:
     build: ./web
@@ -181,6 +205,7 @@ services:
 
 volumes:
   pgdata:
+  buildkit-cache:
 
 networks:
   control:
@@ -188,3 +213,5 @@ networks:
     name: dp-apps
   probe:
     name: dp-probe
+  build:
+    name: dp-build

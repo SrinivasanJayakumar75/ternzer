@@ -13,6 +13,14 @@
 # dashboard stay bound to loopback from the base compose file.
 
 services:
+  buildkit:
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
   postgres:
     environment:
       POSTGRES_PASSWORD: ${DP_DB_PASSWORD:?set DP_DB_PASSWORD in .env}

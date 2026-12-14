@@ -62,6 +62,8 @@ dp:
   build-memory-mb: ${DP_BUILD_MEMORY_MB:2048}
   build-cpu-limit: ${DP_BUILD_CPU_LIMIT:2.0}
   build-concurrency: ${DP_BUILD_CONCURRENCY:1}
+  build-mode: ${DP_BUILD_MODE:local}
+  buildkit-host: ${DP_BUILDKIT_HOST:}
   worker-enabled: ${DP_WORKER_ENABLED:true}
   dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
   ingress-ip: ${DP_INGRESS_IP:}

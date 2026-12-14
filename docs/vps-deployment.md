@@ -333,6 +333,31 @@ Do not enable `DP_SIGNUP_ENABLED=true` until all of these are true:
 - Polar checkout and webhooks are tested with live credentials.
 - Privacy Policy and Terms of Service have legal review.
 
+## Build isolation with rootless BuildKit
+
+The Compose stack includes a rootless BuildKit service on the private `dp-build`
+network. It has no host Docker socket, no control-plane network, and fixed CPU/memory/PID
+limits. The worker sends the build context over gRPC, receives a Docker image archive, and
+imports it into the local runtime.
+
+Requirements:
+
+- `/dev/fuse` available on the host
+- `DP_BUILD_MODE=buildkit`
+- `DP_BUILDKIT_HOST=tcp://buildkit:1234` for the bundled service
+
+For stronger isolation, run BuildKit on a separate host:
+
+```env
+DP_BUILD_MODE=buildkit
+DP_BUILDKIT_HOST=tcp://10.0.0.20:1234
+```
+
+Firewall port `1234` so only the worker can reach it. BuildKit's TCP endpoint has no
+authentication; never expose it to the public internet. The worker still imports the
+resulting image into the runtime Docker daemon, but customer Dockerfile steps never run
+on that daemon.
+
 ## Service deletion and orphan cleanup
 
 Deleting a service removes its containers, Traefik routes, Docker volumes, platform-built

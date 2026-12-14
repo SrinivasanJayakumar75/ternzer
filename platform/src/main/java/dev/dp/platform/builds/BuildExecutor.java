@@ -81,21 +81,25 @@ public class BuildExecutor {
 
             Path context = buildContext(service, work);
             Path dockerfile = resolveDockerfile(service, context);
-            ensureBuildNetwork();
-            int memoryMb = Math.max(512, props.buildMemoryMb());
-            long cpuQuota = Math.max(10_000L,
-                    Math.round(Math.max(0.1, props.buildCpuLimit()) * 100_000L));
-            List<String> build = new ArrayList<>(List.of(
-                    "docker", "build", "-t", image, "-f", dockerfile.toString(),
-                    "--memory", memoryMb + "m",
-                    "--memory-swap", memoryMb + "m",
-                    "--cpu-period", "100000",
-                    "--cpu-quota", String.valueOf(cpuQuota),
-                    "--ulimit", "nofile=1024:2048",
-                    "--network", "dp-build",
-                    context.toString()));
-            int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
-            if (exit != 0) throw new IllegalStateException("docker build failed (exit " + exit + ")");
+            if ("buildkit".equalsIgnoreCase(props.buildMode())) {
+                buildWithBuildkit(work, context, dockerfile, image, logPath);
+            } else {
+                ensureBuildNetwork();
+                int memoryMb = Math.max(512, props.buildMemoryMb());
+                long cpuQuota = Math.max(10_000L,
+                        Math.round(Math.max(0.1, props.buildCpuLimit()) * 100_000L));
+                List<String> build = new ArrayList<>(List.of(
+                        "docker", "build", "-t", image, "-f", dockerfile.toString(),
+                        "--memory", memoryMb + "m",
+                        "--memory-swap", memoryMb + "m",
+                        "--cpu-period", "100000",
+                        "--cpu-quota", String.valueOf(cpuQuota),
+                        "--ulimit", "nofile=1024:2048",
+                        "--network", "dp-build",
+                        context.toString()));
+                int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
+                if (exit != 0) throw new IllegalStateException("docker build failed (exit " + exit + ")");
+            }
 
             builds.finish(buildId, "SUCCEEDED", image);
             return new BuildResult(image, commitSha);
@@ -170,6 +174,37 @@ public class BuildExecutor {
     public static String imageTag(ServiceEntity service, Deployment deployment) {
         String prefix = Slug.of(service.name(), 30);
         return "dp/" + prefix + ":" + deployment.seq() + "-" + Slug.shortId(deployment.id()).substring(0, 6);
+    }
+
+    /**
+     * Runs the Dockerfile in rootless BuildKit. BuildKit only receives the build context;
+     * it never gets the host Docker socket. The resulting image is imported into the local
+     * runtime daemon, which is a trusted operation performed by the worker.
+     */
+    private void buildWithBuildkit(Path work, Path context, Path dockerfile, String image, Path logPath) {
+        String host = props.buildkitHost();
+        if (host == null || host.isBlank()) {
+            throw new IllegalStateException("DP_BUILDKIT_HOST is required when DP_BUILD_MODE=buildkit");
+        }
+        Path archive = work.resolve("image.tar");
+        List<String> build = List.of(
+                "buildctl", "--addr", host, "build",
+                "--frontend", "dockerfile.v0",
+                "--local", "context=" + context,
+                "--local", "dockerfile=" + dockerfile.getParent(),
+                "--opt", "filename=" + dockerfile.getFileName(),
+                "--output", "type=docker,dest=" + archive + ",name=" + image);
+        int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
+        if (exit != 0) throw new IllegalStateException("buildkit build failed (exit " + exit + ")");
+
+        int loaded = Shell.stream(context, logPath, Duration.ofMinutes(10),
+                List.of("docker", "load", "-i", archive.toString()));
+        if (loaded != 0) throw new IllegalStateException("docker load failed (exit " + loaded + ")");
+        try {
+            Files.deleteIfExists(archive);
+        } catch (IOException e) {
+            log.warn("could not remove build archive {}: {}", archive, e.getMessage());
+        }
     }
 
     /** Builds run on a dedicated bridge, not on the control-plane or customer networks. */

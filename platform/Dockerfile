@@ -7,6 +7,7 @@ COPY src ./src
 RUN mvn -q -DskipTests package
 
 FROM docker:27-cli AS dockercli
+FROM moby/buildkit:v0.16.0 AS buildkitcli
 
 FROM eclipse-temurin:21-jre-jammy
 
@@ -15,6 +16,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=buildkitcli /usr/bin/buildctl /usr/local/bin/buildctl
 
 WORKDIR /app
 COPY --from=build /workspace/target/platform-0.1.0.jar app.jar

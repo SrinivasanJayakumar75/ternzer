@@ -9,7 +9,7 @@ is branded Ternzer; the dashboard lives at `/app`.
 browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres (control plane)
                                      │
                                      ▼
-                              worker (same jar) ──► docker build / run
+                              worker (same jar) ──► rootless BuildKit ──► docker load / run
                                      │
                               Traefik ◄── route files in ./data/traefik/dynamic
 ```
@@ -71,8 +71,8 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
   (members must already have an account). Billing is Polar, not Stripe.
 - GitHub App install flow and automatic webhook creation. OAuth repo selection and private
   clones work; push triggers use a repo webhook or the polling fallback (see `docs/api.md`).
-- Sandboxing for untrusted customer builds. Only invite trusted users until builds run in
-  an isolated worker with resource limits and no host Docker socket.
+- Separate build host for public untrusted builds. Rootless BuildKit with resource limits
+  is included; point `DP_BUILDKIT_HOST` at a dedicated host and firewall it to the worker.
 - Automatic off-site backup upload. The production overlay writes daily local dumps;
   copy them to object storage and test restores.
 
@@ -125,8 +125,9 @@ bash scripts/deploy-prod.sh
 ```
 
 The API image now compiles the Spring Boot jar inside Docker, so Maven does not need to be
-installed on the VPS. Public signups remain unsafe until builds are isolated from the host
-Docker socket; use `DP_SIGNUP_ENABLED=false` for the first launch.
+installed on the VPS. Builds run in rootless BuildKit by default; for public signups,
+point `DP_BUILDKIT_HOST` at a separate build host and keep `DP_SIGNUP_ENABLED=false` until
+the runtime host is isolated too.
 
 ### 1. DNS and firewall
 
@@ -251,9 +252,9 @@ Back those up separately.
 
 ### Remaining launch gates
 
-TLS, secure cookies, encrypted secrets, brute-force limits, status checks, and local
-backups are handled. Before opening public signups, still isolate untrusted builds (no
-host Docker socket, CPU/memory/network limits), move backups off-host, add external
+TLS, secure cookies, encrypted secrets, brute-force limits, status checks, rootless
+BuildKit, and local backups are handled. Before opening public signups, move BuildKit to a
+separate host, isolate the runtime host, move backups off-host, add external
 uptime/metrics/alerting, and verify Polar checkout + webhook events with live credentials.
 
 ## Auth model
@@ -366,6 +367,10 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_DRAIN_SECONDS` | `5` | Grace period before killing the old container |
 | `DP_MAX_RESTARTS` | `5` | Restart budget before marking a service `CRASHED` |
 | `DP_BUILD_TIMEOUT_MINUTES` | `20` | Max build duration |
+| `DP_BUILD_MODE` | `local` | `buildkit` runs Dockerfiles in rootless BuildKit; `local` uses the host daemon |
+| `DP_BUILDKIT_HOST` | — | BuildKit gRPC endpoint, e.g. `tcp://buildkit:1234` or a separate build host |
+| `DP_BUILD_MEMORY_MB` / `DP_BUILD_CPU_LIMIT` | `2048` / `2.0` | BuildKit container resource limits |
+| `DP_BUILD_CONCURRENCY` | `1` | Maximum simultaneous builds |
 | `DP_WORKER_ENABLED` | `true` | `false` on API-only instances |
 | `DP_ENV` | `development` | Set to `production` for startup security checks |
 | `DP_COOKIE_SECURE` | `false` | Set `true` when the dashboard is HTTPS |

@@ -121,10 +121,10 @@ Worker `webhook_secret` values are not yet in this envelope.
 
 ## Known gaps (in priority order)
 
-1. **Build/runtime isolation.** The worker still mounts the host Docker socket and
-   executes customer Dockerfiles. Run builds in a disposable VM or hardened runner with
-   CPU/memory/network limits and no host daemon before accepting untrusted users. The
-   production example keeps signup closed until this is done.
+1. **Build/runtime isolation.** Rootless BuildKit with CPU/memory/PID limits and no host
+   Docker socket is included. For untrusted public signups, run BuildKit on a separate
+   host and isolate the runtime Docker host from the control plane. The production example
+   keeps signup closed until both hosts are separated.
 2. **Replicas and autoscaling.** `replicas` is stored but the scheduler runs one
    container. Implement `n` instances per deployment, each on its own route entry, and
    health-gate them together before flipping traffic.
