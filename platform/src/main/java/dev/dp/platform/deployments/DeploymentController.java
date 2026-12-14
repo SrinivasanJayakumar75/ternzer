@@ -92,7 +92,9 @@ public class DeploymentController {
 
     /** Last 300 lines of container output; the UI polls this for the runtime tab. */
     @GetMapping("/deployments/{id}/container-logs")
-    public ContainerLogs containerLogs(@PathVariable UUID id) {
+    public ContainerLogs containerLogs(@PathVariable UUID id,
+                                       @RequestParam(defaultValue = "300") int tail,
+                                       @RequestParam(required = false) String q) {
         tenancy.assertDeployment(id);
         Instance instance = instances.listByDeployment(id).stream()
                 .max(java.util.Comparator.comparing(Instance::createdAt))
@@ -103,7 +105,27 @@ public class DeploymentController {
         String target = instance.containerId() != null && !instance.containerId().isBlank()
                 ? instance.containerId()
                 : instance.containerName();
-        return new ContainerLogs(instance.containerName(), instance.state(), docker.logs(target, 300));
+        int limit = Math.min(Math.max(tail, 1), 2000);
+        String logs = docker.logs(target, limit);
+        if (logs.isBlank()) {
+            Path file = buildExecutor.logFile(id);
+            try {
+                if (Files.exists(file)) {
+                    String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\\R");
+                    int from = Math.max(0, lines.length - limit);
+                    logs = String.join("\n", java.util.Arrays.copyOfRange(lines, from, lines.length));
+                }
+            } catch (Exception ignored) {
+                // container logs are best effort
+            }
+        }
+        if (q != null && !q.isBlank()) {
+            String needle = q.toLowerCase();
+            logs = logs.lines()
+                    .filter(line -> line.toLowerCase().contains(needle))
+                    .collect(java.util.stream.Collectors.joining("\n"));
+        }
+        return new ContainerLogs(instance.containerName(), instance.state(), logs);
     }
 
     /** Follows the build log until the deployment reaches a terminal state. */

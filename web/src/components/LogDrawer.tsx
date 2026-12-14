@@ -23,6 +23,7 @@ export function LogDrawer({
   const [runtime, setRuntime] = useState<string>('');
   const [runtimeState, setRuntimeState] = useState('');
   const [runtimeError, setRuntimeError] = useState('');
+  const [search, setSearch] = useState('');
   const box = useRef<HTMLPreElement>(null);
 
   const refreshDetail = useCallback(async () => {
@@ -68,9 +69,12 @@ export function LogDrawer({
     let alive = true;
     const fetchLogs = async () => {
       try {
-        const res = await fetch(`/api/v1/deployments/${deploymentId}/container-logs`, {
-          credentials: 'include',
-        });
+        const params = new URLSearchParams({ tail: '1000' });
+        if (search.trim()) params.set('q', search.trim());
+        const res = await fetch(
+          `/api/v1/deployments/${deploymentId}/container-logs?${params.toString()}`,
+          { credentials: 'include' },
+        );
         if (!res.ok) {
           const payload = await res.json().catch(() => ({ error: res.statusText }));
           throw new Error(payload.error ?? res.statusText);
@@ -90,7 +94,7 @@ export function LogDrawer({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [tab, deploymentId]);
+  }, [tab, deploymentId, search]);
 
   useEffect(() => {
     const el = box.current;
@@ -135,6 +139,16 @@ export function LogDrawer({
           </button>
         </div>
       </div>
+
+      {tab === 'runtime' && (
+        <input
+          className="input"
+          style={{ marginBottom: 10 }}
+          placeholder="Filter runtime logs…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
 
       {failure && (
         <div className="alert alert-error" style={{ marginBottom: 10 }}>

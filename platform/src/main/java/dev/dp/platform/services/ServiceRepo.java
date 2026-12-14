@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +52,8 @@ public class ServiceRepo {
                     rs.getBigDecimal("cpu_limit").doubleValue(),
                     rs.getInt("memory_mb"),
                     rs.getString("start_command"),
+                    rs.getString("cron_expression"),
+                    rs.getTimestamp("cron_next_run_at") == null ? null : rs.getTimestamp("cron_next_run_at").toInstant(),
                     rs.getBoolean("auto_deploy"),
                     rs.getString("webhook_secret"),
                     rs.getString("last_commit_sha"),
@@ -71,10 +74,11 @@ public class ServiceRepo {
                         insert into services (id, environment_id, name, kind, is_private, source, image_ref, repo_url,
                                               branch, dockerfile_path, root_directory, port, public_port,
                                               healthcheck_path, replicas, cpu_limit, memory_mb, start_command,
+                                              cron_expression, cron_next_run_at,
                                               auto_deploy, webhook_secret, last_commit_sha, repo_token)
                         values (:id, :env, :name, :kind, :private, :source, :image, :repo, :branch, :dockerfile,
-                                :rootDir, :port, :publicPort, :health, :replicas, :cpu, :mem, :cmd, :auto, :whsec,
-                                :lastCommit, :repoToken)
+                                :rootDir, :port, :publicPort, :health, :replicas, :cpu, :mem, :cmd,
+                                :cron, :cronNext, :auto, :whsec, :lastCommit, :repoToken)
                         returning *
                         """)
                 .param("id", s.id())
@@ -95,6 +99,8 @@ public class ServiceRepo {
                 .param("cpu", s.cpuLimit())
                 .param("mem", s.memoryMb())
                 .param("cmd", s.startCommand())
+                .param("cron", s.cronExpression())
+                .param("cronNext", s.cronNextRunAt() == null ? null : java.sql.Timestamp.from(s.cronNextRunAt()))
                 .param("auto", s.autoDeploy())
                 .param("whsec", s.webhookSecret())
                 .param("lastCommit", s.lastCommitSha())
@@ -167,7 +173,8 @@ public class ServiceRepo {
                           repo_url = :repo, branch = :branch, dockerfile_path = :dockerfile,
                           root_directory = :rootDir, port = :port, public_port = :publicPort,
                           healthcheck_path = :health, replicas = :replicas, cpu_limit = :cpu,
-                          memory_mb = :mem, start_command = :cmd, auto_deploy = :auto,
+                          memory_mb = :mem, start_command = :cmd, cron_expression = :cron,
+                          cron_next_run_at = :cronNext, auto_deploy = :auto,
                           webhook_secret = :whsec, last_commit_sha = :lastCommit, repo_token = :repoToken,
                           updated_at = now()
                         where id = :id
@@ -188,11 +195,42 @@ public class ServiceRepo {
                 .param("cpu", s.cpuLimit())
                 .param("mem", s.memoryMb())
                 .param("cmd", s.startCommand())
+                .param("cron", s.cronExpression())
+                .param("cronNext", s.cronNextRunAt() == null ? null : java.sql.Timestamp.from(s.cronNextRunAt()))
                 .param("auto", s.autoDeploy())
                 .param("whsec", s.webhookSecret())
                 .param("lastCommit", s.lastCommitSha())
                 .param("repoToken", secrets.encrypt(s.repoToken()))
                 .query(SERVICE).single();
+    }
+
+    /** Cron services that are due and belong to an active workspace. */
+    public List<ServiceEntity> findDueCron(Instant now) {
+        return jdbc.sql("""
+                        select s.* from services s
+                        join environments e on e.id = s.environment_id
+                        join projects p on p.id = e.project_id
+                        join teams t on t.id = p.team_id
+                        where s.cron_expression is not null
+                          and s.cron_next_run_at is not null
+                          and s.cron_next_run_at <= :now
+                          and t.suspended_at is null
+                        order by s.cron_next_run_at
+                        """)
+                .param("now", java.sql.Timestamp.from(now))
+                .query(SERVICE).list();
+    }
+
+    /** Atomically moves the schedule forward so only one worker enqueues each run. */
+    public boolean claimCron(UUID id, Instant now, Instant next) {
+        return jdbc.sql("""
+                        update services set cron_next_run_at = :next, updated_at = now()
+                        where id = :id and cron_next_run_at is not null and cron_next_run_at <= :now
+                        """)
+                .param("next", java.sql.Timestamp.from(next))
+                .param("id", id)
+                .param("now", java.sql.Timestamp.from(now))
+                .update() == 1;
     }
 
     /** Git services that opted into push-to-deploy; checked by the polling fallback. */

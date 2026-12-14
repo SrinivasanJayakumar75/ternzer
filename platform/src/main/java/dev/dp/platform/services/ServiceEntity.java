@@ -25,6 +25,8 @@ public record ServiceEntity(
         double cpuLimit,
         int memoryMb,
         String startCommand,
+        String cronExpression,
+        Instant cronNextRunAt,
         boolean autoDeploy,
         String webhookSecret,
         String lastCommitSha,
@@ -55,8 +57,19 @@ public record ServiceEntity(
     }
 
     @JsonIgnore
+    public boolean isCron() {
+        return "CRON".equalsIgnoreCase(kind);
+    }
+
+    /** Workers and cron jobs have no public HTTP listener. */
+    @JsonIgnore
+    public boolean isBackground() {
+        return isWorker() || isCron();
+    }
+
+    @JsonIgnore
     public boolean hasHttpRoute() {
-        return !privateService && !isWorker() && !isDatabase();
+        return !privateService && !isBackground() && !isDatabase();
     }
 
     /**

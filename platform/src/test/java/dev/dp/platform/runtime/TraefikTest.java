@@ -43,7 +43,7 @@ class TraefikTest {
                 serviceId,
                 dev.dp.platform.services.ServiceEntity.internalHostFor(serviceId),
                 java.util.UUID.randomUUID(), "My API Service!", "APP", false, "IMAGE", "nginx:alpine",
-                null, null, null, null, 80, null, "/", 1, 1.0, 256, null, false, null, null, null,
+                null, null, null, null, 80, null, "/", 1, 1.0, 256, null, null, null, false, null, null, null,
                 java.time.Instant.now(), java.time.Instant.now());
         var deployment = new dev.dp.platform.deployments.Deployment(
                 java.util.UUID.fromString("22222222-2222-2222-2222-222222222222"),

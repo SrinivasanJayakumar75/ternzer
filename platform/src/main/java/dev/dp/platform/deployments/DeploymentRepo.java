@@ -121,6 +121,19 @@ public class DeploymentRepo {
                 .param("s", serviceId).query(String.class).optional();
     }
 
+    /** Latest image that completed successfully, used by scheduled runs. */
+    public Optional<String> latestSuccessfulImage(UUID serviceId) {
+        return jdbc.sql("""
+                        select image_ref from deployments
+                        where service_id = :s
+                          and image_ref is not null
+                          and status in ('ACTIVE', 'SUCCEEDED', 'SUPERSEDED')
+                        order by seq desc
+                        limit 1
+                        """)
+                .param("s", serviceId).query(String.class).optional();
+    }
+
     /** Latest deployment that can be started again after a trial or billing suspension. */
     public Optional<Deployment> latestRestartable(UUID serviceId) {
         return jdbc.sql("""

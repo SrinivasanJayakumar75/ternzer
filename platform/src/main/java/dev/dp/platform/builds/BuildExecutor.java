@@ -15,8 +15,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
 /**
@@ -30,10 +32,12 @@ public class BuildExecutor {
 
     private final DpProperties props;
     private final BuildRepo builds;
+    private final Semaphore buildSlots;
 
     public BuildExecutor(DpProperties props, BuildRepo builds) {
         this.props = props;
         this.builds = builds;
+        this.buildSlots = new Semaphore(Math.max(1, props.buildConcurrency()));
     }
 
     public Path logFile(UUID deploymentId) {
@@ -50,6 +54,7 @@ public class BuildExecutor {
         String image = imageTag(service, deployment);
         String commitSha = null;
 
+        buildSlots.acquireUninterruptibly();
         try {
             deleteRecursively(work);
             Files.createDirectories(work);
@@ -76,8 +81,20 @@ public class BuildExecutor {
 
             Path context = buildContext(service, work);
             Path dockerfile = resolveDockerfile(service, context);
-            int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()),
-                    List.of("docker", "build", "-t", image, "-f", dockerfile.toString(), context.toString()));
+            ensureBuildNetwork();
+            int memoryMb = Math.max(512, props.buildMemoryMb());
+            long cpuQuota = Math.max(10_000L,
+                    Math.round(Math.max(0.1, props.buildCpuLimit()) * 100_000L));
+            List<String> build = new ArrayList<>(List.of(
+                    "docker", "build", "-t", image, "-f", dockerfile.toString(),
+                    "--memory", memoryMb + "m",
+                    "--memory-swap", memoryMb + "m",
+                    "--cpu-period", "100000",
+                    "--cpu-quota", String.valueOf(cpuQuota),
+                    "--ulimit", "nofile=1024:2048",
+                    "--network", "dp-build",
+                    context.toString()));
+            int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
             if (exit != 0) throw new IllegalStateException("docker build failed (exit " + exit + ")");
 
             builds.finish(buildId, "SUCCEEDED", image);
@@ -89,6 +106,7 @@ public class BuildExecutor {
             builds.finish(buildId, "FAILED", null);
             throw new IllegalStateException("build io error: " + e.getMessage(), e);
         } finally {
+            buildSlots.release();
             // keep the build dir for debugging but never let it grow unbounded
             try {
                 deleteRecursively(work);
@@ -152,6 +170,16 @@ public class BuildExecutor {
     public static String imageTag(ServiceEntity service, Deployment deployment) {
         String prefix = Slug.of(service.name(), 30);
         return "dp/" + prefix + ":" + deployment.seq() + "-" + Slug.shortId(deployment.id()).substring(0, 6);
+    }
+
+    /** Builds run on a dedicated bridge, not on the control-plane or customer networks. */
+    private static void ensureBuildNetwork() {
+        if (Shell.run("docker", "network", "inspect", "dp-build").ok()) return;
+        Shell.Result r = Shell.run("docker", "network", "create",
+                "--label", "dp.managed=true", "dp-build");
+        if (!r.ok() && !r.output().contains("already exists")) {
+            throw new IllegalStateException("cannot create build network: " + r.output());
+        }
     }
 
     private static void deleteRecursively(Path dir) {

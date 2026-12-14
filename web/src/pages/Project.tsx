@@ -216,7 +216,11 @@ export default function Project() {
             ) : card.service.privateService ? (
               <span className="service-link mono" title="Stable hostname on the private service network">
                 {card.service.internalHost}
-                {card.service.kind === 'WORKER' ? ' (worker)' : `:${card.service.port ?? 'auto'}`}
+                {card.service.kind === 'WORKER'
+                  ? ' (worker)'
+                  : card.service.kind === 'CRON'
+                    ? ' (cron)'
+                    : `:${card.service.port ?? 'auto'}`}
               </span>
             ) : (
               <span className="note">no domain</span>
@@ -241,9 +245,11 @@ export default function Project() {
               <span className="chip">
                 {card.service.kind === 'WORKER'
                   ? 'worker'
-                  : card.service.source === 'GIT'
-                    ? `${card.service.branch ?? 'main'}${card.service.port ? ` · :${card.service.port}` : ' · :auto'}`
-                    : `:${card.service.port ?? 'auto'}`}
+                  : card.service.kind === 'CRON'
+                    ? `cron · ${card.service.cronExpression ?? '—'}`
+                    : card.service.source === 'GIT'
+                      ? `${card.service.branch ?? 'main'}${card.service.port ? ` · :${card.service.port}` : ' · :auto'}`
+                      : `:${card.service.port ?? 'auto'}`}
               </span>
             </div>
 
@@ -346,6 +352,8 @@ function CreateServiceModal({
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'IMAGE' | 'GIT' | 'DATABASE'>('IMAGE');
   const [worker, setWorker] = useState(false);
+  const [cron, setCron] = useState(false);
+  const [cronExpression, setCronExpression] = useState('*/15 * * * *');
   const [imageRef, setImageRef] = useState('traefik/whoami');
   const [repoUrl, setRepoUrl] = useState('');
   const [branch, setBranch] = useState('main');
@@ -357,7 +365,7 @@ function CreateServiceModal({
   const [cpuLimit, setCpuLimit] = useState(String(Math.min(1, usage.serviceCpuLimit)));
   const [memoryMb, setMemoryMb] = useState(String(Math.min(512, usage.serviceMemoryLimitMb)));
   const [envText, setEnvText] = useState('');
-  const [databaseEngine, setDatabaseEngine] = useState<'POSTGRES' | 'MYSQL'>('POSTGRES');
+  const [databaseEngine, setDatabaseEngine] = useState<'POSTGRES' | 'MYSQL' | 'REDIS'>('POSTGRES');
   const [databaseName, setDatabaseName] = useState('app');
   const [databaseUser, setDatabaseUser] = useState('ternzer');
   const [privateService, setPrivateService] = useState(false);
@@ -374,6 +382,7 @@ function CreateServiceModal({
   const [repoError, setRepoError] = useState('');
   const isDatabase = kind === 'DATABASE';
   const isWorker = worker && !isDatabase;
+  const isCron = cron && !isDatabase;
 
   useEffect(() => {
     api.githubStatus().then(setGhStatus).catch(() => undefined);
@@ -409,6 +418,7 @@ function CreateServiceModal({
     if (next === 'DATABASE') {
       setPrivateService(true);
       setWorker(false);
+      setCron(false);
       setExposeTcp(false);
     }
     if (kind === 'DATABASE' && next !== 'DATABASE') setPrivateService(worker);
@@ -445,7 +455,7 @@ function CreateServiceModal({
       await onCreate({
         environmentId,
         name: name.trim(),
-        kind: isDatabase ? 'DATABASE' : isWorker ? 'WORKER' : 'APP',
+        kind: isDatabase ? 'DATABASE' : isCron ? 'CRON' : isWorker ? 'WORKER' : 'APP',
         source: isDatabase ? 'IMAGE' : kind,
         imageRef: kind === 'IMAGE' ? imageRef.trim() : undefined,
         repoUrl: kind === 'GIT' ? repoUrl.trim() : undefined,
@@ -453,12 +463,14 @@ function CreateServiceModal({
         dockerfilePath: kind === 'GIT' ? dockerfilePath.trim() || undefined : undefined,
         rootDirectory: kind === 'GIT' ? rootDirectory.trim() || undefined : undefined,
         startCommand: startCommand.trim() || undefined,
-        port: isDatabase || isWorker ? undefined : port ? Number(port) : undefined,
-        healthcheckPath: isDatabase || isWorker ? undefined : healthcheckPath.trim() || '/',
+        cronExpression: isCron ? cronExpression.trim() || '*/15 * * * *' : undefined,
+        port: isDatabase || isWorker || isCron ? undefined : port ? Number(port) : undefined,
+        healthcheckPath:
+          isDatabase || isWorker || isCron ? undefined : healthcheckPath.trim() || '/',
         cpuLimit: Number(cpuLimit) || undefined,
         memoryMb: Number(memoryMb) || undefined,
-        privateService: isDatabase || isWorker ? true : privateService,
-        exposeTcp: isDatabase || isWorker ? false : exposeTcp,
+        privateService: isDatabase || isWorker || isCron ? true : privateService,
+        exposeTcp: isDatabase || isWorker || isCron ? false : exposeTcp,
         databaseEngine: isDatabase ? databaseEngine : undefined,
         databaseName: isDatabase ? databaseName.trim() || 'app' : undefined,
         databaseUser: isDatabase ? databaseUser.trim() || 'ternzer' : undefined,
@@ -542,6 +554,7 @@ function CreateServiceModal({
                 onChange={(e) => {
                   setWorker(e.target.checked);
                   if (e.target.checked) {
+                    setCron(false);
                     setPrivateService(true);
                     setExposeTcp(false);
                   }
@@ -557,6 +570,43 @@ function CreateServiceModal({
                 </div>
               </label>
             </div>
+            <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
+              <input
+                id="cron-service"
+                type="checkbox"
+                checked={cron}
+                onChange={(e) => {
+                  setCron(e.target.checked);
+                  if (e.target.checked) {
+                    setWorker(false);
+                    setPrivateService(true);
+                    setExposeTcp(false);
+                  }
+                }}
+                style={{ marginTop: 3 }}
+              />
+              <label htmlFor="cron-service" style={{ fontSize: 13 }}>
+                Cron job
+                <div className="note" style={{ marginTop: 3 }}>
+                  Starts the container on a schedule and runs it to completion. No HTTP port,
+                  domain, or route. Schedules are evaluated in UTC.
+                </div>
+              </label>
+            </div>
+            {isCron && (
+              <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
+                <label>Cron schedule (UTC)</label>
+                <input
+                  className="input mono"
+                  placeholder="*/15 * * * *"
+                  value={cronExpression}
+                  onChange={(e) => setCronExpression(e.target.value)}
+                />
+                <span className="field-hint">
+                  Five fields: minute hour day month weekday. Example: <span className="mono">0 3 * * *</span>.
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -735,35 +785,47 @@ function CreateServiceModal({
                 <select
                   className="select"
                   value={databaseEngine}
-                  onChange={(e) => setDatabaseEngine(e.target.value as 'POSTGRES' | 'MYSQL')}
+                  onChange={(e) =>
+                    setDatabaseEngine(e.target.value as 'POSTGRES' | 'MYSQL' | 'REDIS')
+                  }
                 >
                   <option value="POSTGRES">PostgreSQL 16</option>
                   <option value="MYSQL">MySQL 8.4</option>
+                  <option value="REDIS">Redis 7</option>
                 </select>
               </div>
-              <div className="field" style={{ flex: 1 }}>
-                <label>Database name</label>
+              {databaseEngine !== 'REDIS' && (
+                <div className="field" style={{ flex: 1 }}>
+                  <label>Database name</label>
+                  <input
+                    className="input mono"
+                    value={databaseName}
+                    onChange={(e) => setDatabaseName(e.target.value)}
+                    placeholder="app"
+                  />
+                </div>
+              )}
+            </div>
+            {databaseEngine !== 'REDIS' ? (
+              <div className="field">
+                <label>Database user</label>
                 <input
                   className="input mono"
-                  value={databaseName}
-                  onChange={(e) => setDatabaseName(e.target.value)}
-                  placeholder="app"
+                  value={databaseUser}
+                  onChange={(e) => setDatabaseUser(e.target.value)}
+                  placeholder="ternzer"
                 />
+                <span className="field-hint">
+                  A strong password is generated automatically. Copy the connection details from
+                  Variables after creation. Data is stored in a managed named volume.
+                </span>
               </div>
-            </div>
-            <div className="field">
-              <label>Database user</label>
-              <input
-                className="input mono"
-                value={databaseUser}
-                onChange={(e) => setDatabaseUser(e.target.value)}
-                placeholder="ternzer"
-              />
-              <span className="field-hint">
-                A strong password is generated automatically. Copy the connection details from Variables
-                after creation. Data is stored in a managed named volume.
-              </span>
-            </div>
+            ) : (
+              <div className="field-hint" style={{ marginBottom: 14 }}>
+                Redis is exposed to your other services over the private network. Use the internal
+                hostname and port 6379 from your app.
+              </div>
+            )}
           </>
         )}
 
@@ -772,17 +834,18 @@ function CreateServiceModal({
             <label>Start command</label>
             <input
               className="input mono"
-              placeholder={isWorker ? 'node worker.js' : 'optional override'}
+              placeholder={isCron ? 'node scripts/cleanup.js' : isWorker ? 'node worker.js' : 'optional override'}
               value={startCommand}
               onChange={(e) => setStartCommand(e.target.value)}
             />
             <span className="field-hint">
-              Optional. Uses the image&apos;s default CMD when blank. Workers usually need a queue/consumer command here or in the Dockerfile.
+              Optional. Uses the image&apos;s default CMD when blank. Workers and cron jobs usually
+              need a command here or in the Dockerfile.
             </span>
           </div>
         )}
 
-        {!isDatabase && !isWorker && (
+        {!isDatabase && !isWorker && !isCron && (
           <div className="row">
             <div className="field" style={{ flex: 1 }}>
               <label>Container port</label>
@@ -817,7 +880,7 @@ function CreateServiceModal({
               id="private-service"
               type="checkbox"
               checked={privateService}
-              disabled={isDatabase || isWorker}
+              disabled={isDatabase || isWorker || isCron}
               onChange={(e) => setPrivateService(e.target.checked)}
               style={{ marginTop: 3 }}
             />
@@ -825,11 +888,17 @@ function CreateServiceModal({
               Private service
               <div className="note" style={{ marginTop: 3 }}>
                 No public HTTP route. Reachable from other services at a stable internal hostname
-                {isDatabase ? ' (databases are always private).' : isWorker ? ' (workers are always private).' : '.'}
+                {isDatabase
+                  ? ' (databases are always private).'
+                  : isWorker
+                    ? ' (workers are always private).'
+                    : isCron
+                      ? ' (cron jobs are always private).'
+                      : '.'}
               </div>
             </label>
           </div>
-          {!isWorker && (
+          {!isWorker && !isCron && (
             <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
               <input
                 id="expose-tcp"
@@ -943,6 +1012,7 @@ function ServicePanel({
     privateService: service.privateService,
     exposeTcp: service.publicPort != null,
     startCommand: service.startCommand ?? '',
+    cronExpression: service.cronExpression ?? '',
     rootDirectory: service.rootDirectory ?? '',
     dockerfilePath: service.dockerfilePath ?? '',
     branch: service.branch ?? 'main',
@@ -961,6 +1031,7 @@ function ServicePanel({
       privateService: service.privateService,
       exposeTcp: service.publicPort != null,
       startCommand: service.startCommand ?? '',
+      cronExpression: service.cronExpression ?? '',
       rootDirectory: service.rootDirectory ?? '',
       dockerfilePath: service.dockerfilePath ?? '',
       branch: service.branch ?? 'main',
@@ -1124,6 +1195,8 @@ function ServicePanel({
         privateService: settings.privateService,
         exposeTcp: settings.exposeTcp,
         startCommand: settings.startCommand.trim() || undefined,
+        cronExpression:
+          service.kind === 'CRON' ? settings.cronExpression.trim() || undefined : undefined,
         rootDirectory: settings.rootDirectory.trim() || undefined,
         dockerfilePath: settings.dockerfilePath.trim() || undefined,
         branch: service.source === 'GIT' ? settings.branch.trim() || 'main' : undefined,
@@ -1136,6 +1209,7 @@ function ServicePanel({
         privateService: updated.service.privateService,
         exposeTcp: updated.service.publicPort != null,
         startCommand: updated.service.startCommand ?? '',
+        cronExpression: updated.service.cronExpression ?? '',
         rootDirectory: updated.service.rootDirectory ?? '',
         dockerfilePath: updated.service.dockerfilePath ?? '',
         branch: updated.service.branch ?? 'main',
@@ -1466,7 +1540,11 @@ function ServicePanel({
                 id="edit-private"
                 type="checkbox"
                 checked={settings.privateService}
-                disabled={service.kind === 'DATABASE' || service.kind === 'WORKER'}
+                disabled={
+                  service.kind === 'DATABASE' ||
+                  service.kind === 'WORKER' ||
+                  service.kind === 'CRON'
+                }
                 onChange={(e) => setSettings({ ...settings, privateService: e.target.checked })}
                 style={{ marginTop: 3 }}
               />
@@ -1475,12 +1553,16 @@ function ServicePanel({
                 <div className="note" style={{ marginTop: 3 }}>
                   No public HTTP route. Other services reach it at{' '}
                   <span className="mono">{service.internalHost}</span>.
-                  {service.kind === 'DATABASE' ? ' Databases are always private.' : ''}
+                  {service.kind === 'DATABASE'
+                    ? ' Databases are always private.'
+                    : service.kind === 'CRON'
+                      ? ' Cron jobs are always private.'
+                      : ''}
                 </div>
               </label>
             </div>
 
-            {service.kind !== 'WORKER' && (
+            {service.kind !== 'WORKER' && service.kind !== 'CRON' && (
               <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
                 <input
                   id="edit-tcp"
@@ -1570,7 +1652,7 @@ function ServicePanel({
             </div>
           )}
 
-          {service.kind !== 'WORKER' && (
+          {service.kind !== 'WORKER' && service.kind !== 'CRON' && (
             <div className="row">
               <div className="field" style={{ flex: 1 }}>
                 <label>Container port</label>
@@ -1603,12 +1685,33 @@ function ServicePanel({
             <label>Start command</label>
             <input
               className="input mono"
-              placeholder={service.kind === 'WORKER' ? 'node worker.js' : 'optional override'}
+              placeholder={
+                service.kind === 'CRON'
+                  ? 'node scripts/cleanup.js'
+                  : service.kind === 'WORKER'
+                    ? 'node worker.js'
+                    : 'optional override'
+              }
               value={settings.startCommand}
               onChange={(e) => setSettings({ ...settings, startCommand: e.target.value })}
             />
             <span className="field-hint">Blank uses the image&apos;s default CMD.</span>
           </div>
+
+          {service.kind === 'CRON' && (
+            <div className="field">
+              <label>Cron schedule (UTC)</label>
+              <input
+                className="input mono"
+                placeholder="0 3 * * *"
+                value={settings.cronExpression}
+                onChange={(e) => setSettings({ ...settings, cronExpression: e.target.value })}
+              />
+              <span className="field-hint">
+                Five fields: minute hour day month weekday. The container starts, runs, and exits.
+              </span>
+            </div>
+          )}
 
           {service.source === 'GIT' && (
             <div className="field">

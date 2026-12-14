@@ -373,9 +373,10 @@ public class DockerRuntime implements Runtime {
     }
 
     /** Last {@code tail} lines of a container's stdout/stderr, for the runtime logs panel. */
+    @Override
     public String logs(String container, int tail) {
         Shell.Result r = Shell.run(Duration.ofSeconds(15), "docker", "logs", "--tail", String.valueOf(tail), container);
-        return r.output() == null ? "" : r.output();
+        return r.ok() && r.output() != null ? r.output() : "";
     }
 
     @Override
@@ -388,6 +389,17 @@ public class DockerRuntime implements Runtime {
     @Override
     public void start(String containerId) {
         Shell.run(Duration.ofSeconds(30), "docker", "start", containerId);
+    }
+
+    @Override
+    public int awaitExit(String containerId) {
+        Shell.Result r = Shell.run(Duration.ofMinutes(30), "docker", "wait", containerId);
+        if (!r.ok()) return -1;
+        try {
+            return Integer.parseInt(r.output().trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     @Override

@@ -59,6 +59,9 @@ dp:
   startup-grace-seconds: ${DP_STARTUP_GRACE_SECONDS:120}
   max-restarts: ${DP_MAX_RESTARTS:5}
   build-timeout-minutes: ${DP_BUILD_TIMEOUT_MINUTES:20}
+  build-memory-mb: ${DP_BUILD_MEMORY_MB:2048}
+  build-cpu-limit: ${DP_BUILD_CPU_LIMIT:2.0}
+  build-concurrency: ${DP_BUILD_CONCURRENCY:1}
   worker-enabled: ${DP_WORKER_ENABLED:true}
   dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
   ingress-ip: ${DP_INGRESS_IP:}

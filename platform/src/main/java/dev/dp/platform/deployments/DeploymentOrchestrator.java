@@ -17,8 +17,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +77,22 @@ public class DeploymentOrchestrator {
         return d;
     }
 
+    /** Enqueues one scheduled run. Reuses the last successful image when available. */
+    @Transactional
+    public Deployment requestCron(UUID serviceId) {
+        ServiceEntity s = services.find(serviceId).orElseThrow(() -> ApiException.notFound("service"));
+        services.teamId(serviceId).ifPresent(auth::assertNotSuspended);
+        int seq = deployments.lockAndNextSeq(serviceId);
+        String image = deployments.latestSuccessfulImage(serviceId).orElse(s.imageRef());
+        Deployment d = new Deployment(
+                UUID.randomUUID(), serviceId, seq, "QUEUED", image,
+                null, "scheduled run", null, Instant.now(), null, null, null);
+        deployments.insert(d);
+        audit.record("deployment", d.id(), "system", "deployment.cron",
+                Map.of("service", s.name(), "seq", seq, "schedule", String.valueOf(s.cronExpression())));
+        return d;
+    }
+
     /** Long-running: builds (optionally) and rolls out one deployment. Never throws to the caller. */
     public void process(UUID deploymentId) {
         Deployment d = deployments.find(deploymentId).orElse(null);
@@ -120,9 +138,14 @@ public class DeploymentOrchestrator {
             // each step is how git services used to be probed on 8080 while listening on 3000.
             // Pull first so EXPOSE is readable on a cold host (the built image is already local).
             runtime.ensureImage(image);
-            int port = s.isWorker() ? 0 : runtime.resolvePort(s, image);
+            int port = s.isBackground() ? 0 : runtime.resolvePort(s, image);
             log.info("deployment #{} of {} uses container port {}", d.seq(), s.name(),
-                    s.isWorker() ? "worker (none)" : port);
+                    s.isBackground() ? "background (none)" : port);
+
+            if (s.isCron()) {
+                runCron(s, d, image, env, volumes);
+                return;
+            }
 
             // A host TCP port can only be bound by one container at a time, so exposed
             // database/TCP services cannot overlap old and new versions. Everything else
@@ -171,6 +194,43 @@ public class DeploymentOrchestrator {
             deployments.fail(deploymentId, e.getMessage());
             audit.record("deployment", deploymentId, "system", "deployment.failed",
                     Map.of("service", s.name(), "seq", d.seq(), "error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    private void runCron(ServiceEntity s, Deployment d, String image,
+                         Map<String, String> env, List<Volume> volumes) {
+        deployments.markStarted(d.id(), "RUNNING");
+        String containerId = runtime.create(s, d, env, volumes, List.of(), image, 0);
+        Instance instance = instances.create(new Instance(
+                UUID.randomUUID(), d.id(), containerId, DockerRuntime.containerName(s, d), "RUNNING",
+                null, 0, 0, Instant.now(), Instant.now()));
+
+        int exit = runtime.awaitExit(containerId);
+        String logs = runtime.logs(containerId, 2000);
+        appendCronLog(d.id(), logs);
+        instances.setState(instance.id(), "STOPPED");
+        runtime.stopAndRemove(d.id(), containerId);
+
+        if (exit == 0) {
+            deployments.markReady(d.id(), "SUCCEEDED");
+            audit.record("deployment", d.id(), "system", "deployment.cron.succeeded",
+                    Map.of("service", s.name(), "seq", d.seq()));
+        } else {
+            deployments.fail(d.id(), "cron exited with code " + exit);
+            audit.record("deployment", d.id(), "system", "deployment.cron.failed",
+                    Map.of("service", s.name(), "seq", d.seq(), "exitCode", exit));
+        }
+    }
+
+    private void appendCronLog(UUID deploymentId, String logs) {
+        if (logs == null || logs.isBlank()) return;
+        try {
+            Path file = Path.of(props.dataDir(), "logs", deploymentId + ".log");
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "\n--- runtime output ---\n" + logs + "\n",
+                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception e) {
+            log.warn("could not persist cron output for {}: {}", deploymentId, e.getMessage());
         }
     }
 

@@ -38,6 +38,12 @@ public interface Runtime {
 
     void start(String containerId);
 
+    /** Blocks until a one-shot container exits and returns its exit code. */
+    int awaitExit(String containerId);
+
+    /** Last {@code tail} lines of container output. */
+    String logs(String containerId, int tail);
+
     String ip(String containerId);
 
     int resolvePort(ServiceEntity service, String image);

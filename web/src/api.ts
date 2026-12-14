@@ -16,6 +16,7 @@ export type Service = {
   dockerfilePath?: string | null;
   rootDirectory?: string | null;
   startCommand?: string | null;
+  cronExpression?: string | null;
   port?: number | null;
   publicPort?: number | null;
   internalHost: string;

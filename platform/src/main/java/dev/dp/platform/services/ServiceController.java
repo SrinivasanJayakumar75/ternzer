@@ -44,6 +44,7 @@ public class ServiceController {
             Double cpuLimit,
             Integer memoryMb,
             String startCommand,
+            String cronExpression,
             Boolean autoDeploy,
             Boolean privateService,
             Boolean exposeTcp,
@@ -68,6 +69,7 @@ public class ServiceController {
             Double cpuLimit,
             Integer memoryMb,
             String startCommand,
+            String cronExpression,
             Boolean autoDeploy,
             Boolean privateService,
             Boolean exposeTcp,
@@ -135,13 +137,18 @@ public class ServiceController {
         validateResources(usage, null, cpuLimit, memoryMb);
 
         String kind = body.kind() == null ? "APP" : body.kind().trim().toUpperCase();
-        if (!List.of("APP", "WORKER", "DATABASE").contains(kind)) {
-            throw ApiException.badRequest("kind must be APP, WORKER or DATABASE");
+        if (!List.of("APP", "WORKER", "CRON", "DATABASE").contains(kind)) {
+            throw ApiException.badRequest("kind must be APP, WORKER, CRON or DATABASE");
         }
         String engine = normalizedEngine(body.databaseEngine());
         DbPreset preset = engine == null ? null : databasePreset(engine, body.databaseName(), body.databaseUser());
         if (preset != null) kind = "DATABASE";
-        boolean worker = "WORKER".equals(kind);
+        String cron = CronSchedules.normalize(body.cronExpression());
+        if (cron != null && !"DATABASE".equals(kind)) kind = "CRON";
+        if ("CRON".equals(kind) && cron == null) {
+            throw ApiException.badRequest("cronExpression is required for cron services");
+        }
+        boolean background = "WORKER".equals(kind) || "CRON".equals(kind);
 
         String source = body.source() == null
                 ? (body.imageRef() != null && !body.imageRef().isBlank() ? "IMAGE" : "GIT")
@@ -154,15 +161,15 @@ public class ServiceController {
             throw ApiException.badRequest("repoUrl is required for GIT services");
         }
         boolean privateService = body.privateService() == null
-                ? ("DATABASE".equals(kind) || worker)
+                ? ("DATABASE".equals(kind) || background)
                 : body.privateService();
-        if (("DATABASE".equals(kind) || worker) && !privateService) {
-            throw ApiException.badRequest(worker
-                    ? "background workers are private-only"
+        if (("DATABASE".equals(kind) || background) && !privateService) {
+            throw ApiException.badRequest(background
+                    ? "workers and cron jobs are private-only"
                     : "database services are private-only");
         }
         Integer publicPort;
-        if (worker) {
+        if (background) {
             publicPort = null;
         } else {
             publicPort = body.publicPort() == null
@@ -183,7 +190,7 @@ public class ServiceController {
         // is pulled", and mixing it with the primitive preset port in one ?: expression
         // makes Java unbox the null result.
         Integer resolvedPort;
-        if (worker) {
+        if (background) {
             resolvedPort = null;
         } else if (preset != null) {
             resolvedPort = preset.port();
@@ -213,6 +220,8 @@ public class ServiceController {
                 cpuLimit,
                 memoryMb,
                 body.startCommand(),
+                cron,
+                CronSchedules.next(cron),
                 "GIT".equals(source) && Boolean.TRUE.equals(body.autoDeploy()),
                 "GIT".equals(source) ? Passwords.randomToken("whsec_") : null,
                 null,
@@ -228,7 +237,7 @@ public class ServiceController {
         if (!extraEnv.isEmpty()) {
             repo.upsertEnv(created.id(), extraEnv);
         }
-        if (!created.privateService() && !created.isWorker()) {
+        if (!created.privateService() && !created.isBackground()) {
             domains.ensureDefault(created);
         }
         return view(created);
@@ -255,13 +264,22 @@ public class ServiceController {
             webhookSecret = Passwords.randomToken("whsec_");
         }
         boolean privateService = body.privateService() == null ? s.privateService() : body.privateService();
-        if ((s.isDatabase() || s.isWorker()) && !privateService) {
-            throw ApiException.badRequest(s.isWorker()
-                    ? "background workers are private-only"
+        if ((s.isDatabase() || s.isBackground()) && !privateService) {
+            throw ApiException.badRequest(s.isBackground()
+                    ? "workers and cron jobs are private-only"
                     : "database services are private-only");
         }
+        String cron = s.cronExpression();
+        Instant cronNext = s.cronNextRunAt();
+        if (body.cronExpression() != null) {
+            if (!s.isCron()) throw ApiException.badRequest("cron schedules apply only to cron services");
+            String normalized = CronSchedules.normalize(body.cronExpression());
+            if (normalized == null) throw ApiException.badRequest("cronExpression is required");
+            cron = normalized;
+            cronNext = CronSchedules.next(normalized);
+        }
         Integer publicPort = s.publicPort();
-        if (s.isWorker()) {
+        if (s.isBackground()) {
             publicPort = null;
         } else {
             if (body.publicPort() != null) {
@@ -304,6 +322,8 @@ public class ServiceController {
                 cpuLimit,
                 memoryMb,
                 body.startCommand() == null ? s.startCommand() : body.startCommand(),
+                cron,
+                cronNext,
                 autoDeploy,
                 webhookSecret,
                 s.lastCommitSha(),
@@ -311,9 +331,9 @@ public class ServiceController {
                 s.createdAt(),
                 Instant.now());
         ServiceEntity saved = repo.update(updated);
-        if (!s.privateService() && (saved.privateService() || saved.isWorker())) {
+        if (!s.privateService() && (saved.privateService() || saved.isBackground())) {
             domains.deleteAll(saved.id());
-        } else if (s.privateService() && !saved.privateService() && !saved.isWorker()) {
+        } else if (s.privateService() && !saved.privateService() && !saved.isBackground()) {
             domains.ensureDefault(saved);
         }
         return view(saved);
@@ -409,14 +429,17 @@ public class ServiceController {
             env.put("MYSQL_ROOT_PASSWORD", rootPassword);
             return new DbPreset("mysql:8.4", 3306, "/var/lib/mysql", env);
         }
-        throw ApiException.badRequest("databaseEngine must be POSTGRES or MYSQL");
+        if ("REDIS".equals(engine)) {
+            return new DbPreset("redis:7-alpine", 6379, "/data", env);
+        }
+        throw ApiException.badRequest("databaseEngine must be POSTGRES, MYSQL or REDIS");
     }
 
     private static String normalizedEngine(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String engine = raw.trim().toUpperCase();
-        if (!engine.equals("POSTGRES") && !engine.equals("MYSQL")) {
-            throw ApiException.badRequest("databaseEngine must be POSTGRES or MYSQL");
+        if (!engine.equals("POSTGRES") && !engine.equals("MYSQL") && !engine.equals("REDIS")) {
+            throw ApiException.badRequest("databaseEngine must be POSTGRES, MYSQL or REDIS");
         }
         return engine;
     }
