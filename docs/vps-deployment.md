@@ -118,6 +118,7 @@ Fill these values in `.env`:
 | `DP_SECRET_KEY` | Generated secret; back this up separately |
 | `DP_API_TOKEN` | Generated secret |
 | `DP_ADMIN_TOKEN` | Optional generated secret for operator-only custom-plan API (`openssl rand -base64 36`) |
+| `DP_PLATFORM_ADMIN_EMAILS` | Optional comma-separated account emails allowed to open `/admin` in the console |
 | `DP_DB_PASSWORD` | Generated secret |
 | `DP_BOOTSTRAP_EMAIL` | First owner email |
 | `DP_BOOTSTRAP_PASSWORD` | 16+ random characters for first boot |
@@ -482,14 +483,21 @@ provider. Volumes are deleted permanently.
 ## Custom plans (invoice customers)
 
 Custom plans are configured in the same API/database deployment - no separate admin service.
-Set `DP_ADMIN_TOKEN` (24+ random characters) in `.env`, then recreate `api`:
+Set `DP_PLATFORM_ADMIN_EMAILS=you@example.com` in `.env`, then recreate `api` and `web` (if
+updating from an older release). Sign in at the console with that account and open `/admin`
+from the **Platform / Admin** sidebar link. For CLI/automation also set `DP_ADMIN_TOKEN` (24+
+random characters):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build api worker web
 export DP_URL=https://console.ternzer.com
 export DP_ADMIN_TOKEN=<value from .env>
 scripts/custom-plan.sh teams customer@example.com
 ```
+
+From `/admin`, search for a workspace, choose **Manage**, enter the negotiated plan details
+and save. The same page can suspend, resume, or remove the custom plan. The script below is
+useful for automation and does the same thing.
 
 Use `scripts/custom-plan.sh set <team-id> '<json>'` with the negotiated name, `priceMinor`,
 `currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), hard limits, contract dates,

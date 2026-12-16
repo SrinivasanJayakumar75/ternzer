@@ -21,11 +21,13 @@ import Billing from './pages/Billing';
 import TeamMembers from './pages/TeamMembers';
 import TeamTokens from './pages/TeamTokens';
 import TeamUsage from './pages/TeamUsage';
+import Admin from './pages/Admin';
 
 type AuthState = {
   me: Me | null;
   loading: boolean;
   teamId: string | null;
+  platformAdmin: boolean;
   refresh: () => Promise<void>;
   setTeam: (id: string) => void;
   signIn: (me: Me) => void;
@@ -44,6 +46,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [teamId, setTeamId] = useState<string | null>(null);
+  const [platformAdmin, setPlatformAdmin] = useState(false);
 
   function apply(m: Me) {
     setMe(m);
@@ -57,8 +60,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       apply(await api.me());
+      try {
+        setPlatformAdmin((await api.adminMe()).platformAdmin);
+      } catch {
+        setPlatformAdmin(false);
+      }
     } catch {
       setMe(null);
+      setPlatformAdmin(false);
     } finally {
       setLoading(false);
     }
@@ -71,6 +80,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = (m: Me) => {
     apply(m);
     setLoading(false);
+    void api.adminMe()
+      .then((result) => setPlatformAdmin(result.platformAdmin))
+      .catch(() => setPlatformAdmin(false));
   };
 
   const setTeam = (id: string) => {
@@ -81,10 +93,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await api.logout();
     setMe(null);
+    setPlatformAdmin(false);
   };
 
   return (
-    <AuthCtx.Provider value={{ me, loading, teamId, refresh, setTeam, signIn, logout }}>
+    <AuthCtx.Provider value={{ me, loading, teamId, platformAdmin, refresh, setTeam, signIn, logout }}>
       {children}
     </AuthCtx.Provider>
   );
@@ -132,6 +145,7 @@ export default function App() {
             <Route path="/team/members" element={<TeamMembers />} />
             <Route path="/team/tokens" element={<TeamTokens />} />
             <Route path="/team/usage" element={<TeamUsage />} />
+            <Route path="/admin" element={<Admin />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

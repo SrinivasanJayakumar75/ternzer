@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record DpProperties(
         String apiToken,
         String adminToken,
+        String platformAdminEmails,
         String appsDomain,
         String dataDir,
         String dockerNetwork,

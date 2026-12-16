@@ -216,6 +216,16 @@ export type StorageConnection = {
 };
 export type Member = { userId: string; name: string; email: string; role: string; joinedAt: string };
 export type ApiToken = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt?: string | null };
+export type AdminMe = { platformAdmin: boolean; email?: string | null; tokenAuth: boolean };
+export type AdminTeam = {
+  id: string;
+  name: string;
+  plan: string;
+  suspended: boolean;
+  customPlanName?: string | null;
+  owners?: string | null;
+  createdAt: string;
+};
 export type PublicConfig = {
   demoEnabled: boolean;
   signupEnabled: boolean;
@@ -378,6 +388,22 @@ export const api = {
   tokens: () => req<ApiToken[]>('/auth/tokens'),
   createToken: (name: string) => req<{ token: ApiToken; value: string }>('/auth/tokens', { method: 'POST', body: JSON.stringify({ name }) }),
   revokeToken: (id: string) => req<void>(`/auth/tokens/${id}`, { method: 'DELETE' }),
+
+  adminMe: () => req<AdminMe>('/admin/me'),
+  adminTeams: (query = '') =>
+    req<AdminTeam[]>(`/admin/teams?query=${encodeURIComponent(query)}`),
+  adminCustomPlan: (teamId: string) => req<CustomPlanInfo>(`/admin/teams/${teamId}/custom-plan`),
+  adminSetCustomPlan: (teamId: string, body: Record<string, unknown>) =>
+    req<CustomPlanInfo>(`/admin/teams/${teamId}/custom-plan`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  adminSuspendCustomPlan: (teamId: string) =>
+    req<void>(`/admin/teams/${teamId}/custom-plan/suspend`, { method: 'POST' }),
+  adminResumeCustomPlan: (teamId: string) =>
+    req<void>(`/admin/teams/${teamId}/custom-plan/resume`, { method: 'POST' }),
+  adminRemoveCustomPlan: (teamId: string) =>
+    req<void>(`/admin/teams/${teamId}/custom-plan`, { method: 'DELETE' }),
 };
 
 export function streamLogs(

@@ -61,6 +61,10 @@ public class CustomPlanService {
     }
 
     public CustomPlanView assign(UUID teamId, Request body) {
+        return assign(teamId, body, "admin");
+    }
+
+    public CustomPlanView assign(UUID teamId, Request body, String actor) {
         Team team = authRepo.findTeam(teamId).orElseThrow(() -> ApiException.notFound("team"));
         CustomPlan existing = repo.find(teamId).orElse(null);
         CustomPlan plan = validate(teamId, body, existing);
@@ -71,28 +75,43 @@ public class CustomPlanService {
         payload.put("previousPlan", team.plan());
         payload.put("previousStatus", existing == null ? null : existing.status());
         payload.putAll(planPayload(saved));
-        audit.record("team", teamId, "admin", existing == null ? "team.custom_plan.created" : "team.custom_plan.updated",
-                payload);
+        audit.record("team", teamId, actor == null || actor.isBlank() ? "admin" : actor,
+                existing == null ? "team.custom_plan.created" : "team.custom_plan.updated", payload);
         return saved.view();
     }
 
     public void suspend(UUID teamId) {
+        suspend(teamId, "admin");
+    }
+
+    public void suspend(UUID teamId, String actor) {
         require(teamId);
         trials.suspendTeamPreservingPlan(teamId);
-        audit.record("team", teamId, "admin", "team.custom_plan.suspended", Map.of());
+        audit.record("team", teamId, actor == null || actor.isBlank() ? "admin" : actor,
+                "team.custom_plan.suspended", Map.of());
     }
 
     public void resume(UUID teamId) {
+        resume(teamId, "admin");
+    }
+
+    public void resume(UUID teamId, String actor) {
         require(teamId);
         trials.activateTeam(teamId, "custom");
-        audit.record("team", teamId, "admin", "team.custom_plan.resumed", Map.of());
+        audit.record("team", teamId, actor == null || actor.isBlank() ? "admin" : actor,
+                "team.custom_plan.resumed", Map.of());
     }
 
     public void remove(UUID teamId) {
+        remove(teamId, "admin");
+    }
+
+    public void remove(UUID teamId, String actor) {
         require(teamId);
         repo.delete(teamId);
         authRepo.updatePlan(teamId, "free");
-        audit.record("team", teamId, "admin", "team.custom_plan.removed", Map.of("fallbackPlan", "free"));
+        audit.record("team", teamId, actor == null || actor.isBlank() ? "admin" : actor,
+                "team.custom_plan.removed", Map.of("fallbackPlan", "free"));
     }
 
     private CustomPlan require(UUID teamId) {

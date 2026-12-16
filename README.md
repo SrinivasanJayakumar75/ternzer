@@ -362,6 +362,7 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 |---|---|---|
 | `DP_API_TOKEN` | `dev-token` | Legacy bootstrap bearer token (`default` team) |
 | `DP_ADMIN_TOKEN` | - | Operator-only token for `/api/v1/admin/**` (custom plan management); never exposed to customer sessions |
+| `DP_PLATFORM_ADMIN_EMAILS` | - | Comma-separated account emails allowed to open the in-console `/admin` page |
 | `DP_DASHBOARD_URL` | `http://localhost:3000` | Where `:8090/` redirects humans |
 | `DP_APPS_DOMAIN` | `apps.localhost` | Suffix for generated hostnames |
 | `DP_INGRESS_IP` | — | Public IPv4 for apex/root domain A records |
@@ -465,10 +466,15 @@ still work and the Billing page explains that the instance is not configured.
 
 ### Custom plans (invoice customers)
 
-For negotiated flat-rate customers, set `DP_ADMIN_TOKEN` (24+ random characters) in `.env`,
-restart `api`, and use the operator-only Admin API. This is not a separate deployment and is
-never available through customer sessions or team roles. All changes are written to the team
-audit log.
+For negotiated flat-rate customers, set `DP_PLATFORM_ADMIN_EMAILS` to your console account
+email(s) (comma-separated) in `.env`, then restart/recreate `api`. Platform admins get a
+**Platform / Admin** link in the console sidebar leading to `/admin`, where you can search
+workspaces, assign or update a custom plan, change invoice status, suspend/resume, and remove
+the plan. Customer sessions and team roles never grant platform admin access; the server checks
+the session email against the allowlist on every `/api/v1/admin/**` call.
+
+For CLI/automation, also set `DP_ADMIN_TOKEN` (24+ random characters). All changes are written
+to the team audit log. You can also use the script against the same operator-only API:
 
 Find the team id, then create or replace its custom plan:
 

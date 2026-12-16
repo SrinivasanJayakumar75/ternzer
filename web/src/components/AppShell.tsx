@@ -6,8 +6,10 @@ import { Icon } from './Icon';
 import { LogoMark } from './LogoMark';
 
 type Toast = { id: number; message: string; kind: 'ok' | 'error' };
+type NavItem = { to: string; label: string; icon: string; end?: boolean };
+type NavSection = { label: string; items: NavItem[] };
 
-const NAV_SECTIONS = [
+const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Workspace',
     items: [
@@ -31,7 +33,7 @@ const NAV_SECTIONS = [
 ];
 
 export function AppShell() {
-  const { me, teamId, setTeam, logout } = useAuth();
+  const { me, teamId, setTeam, logout, platformAdmin } = useAuth();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [projectNames, setProjectNames] = useState<Record<string, string>>({});
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -81,6 +83,12 @@ export function AppShell() {
     };
   }, [teamId]);
 
+  const navSections: NavSection[] = platformAdmin
+    ? [
+        ...NAV_SECTIONS,
+        { label: 'Platform', items: [{ to: '/admin', label: 'Admin', icon: 'users' }] },
+      ]
+    : NAV_SECTIONS;
   const membership = me?.teams.find((t) => t.team.id === teamId);
   const team = membership?.team;
   const planLabel = team
@@ -105,11 +113,13 @@ export function AppShell() {
   const crumbs: { label: string; to?: string }[] =
     parts[0] === 'billing'
       ? [{ label: 'Billing' }]
-      : parts[0] === 'domains'
-        ? [{ label: 'Domains' }]
-        : parts[0] === 'storage'
-          ? [{ label: 'Object storage' }]
-          : [{ label: 'Projects', to: '/app' }];
+      : parts[0] === 'admin'
+        ? [{ label: 'Platform admin' }]
+        : parts[0] === 'domains'
+          ? [{ label: 'Domains' }]
+          : parts[0] === 'storage'
+            ? [{ label: 'Object storage' }]
+            : [{ label: 'Projects', to: '/app' }];
   if (parts[0] === 'project') {
     crumbs.push({ label: projectNames[parts[1]] ?? 'Project' });
   } else if (parts[0] === 'team') {
@@ -178,7 +188,7 @@ export function AppShell() {
           </div>
 
           <nav className="aws-nav" aria-label="Mobile console">
-            {NAV_SECTIONS.map((section) => (
+            {navSections.map((section) => (
               <div key={section.label} className="aws-nav-group">
                 <div className="aws-nav-label">{section.label}</div>
                 {section.items.map((item) => (
@@ -236,7 +246,7 @@ export function AppShell() {
           </div>
 
           <nav className="aws-nav" aria-label="Console">
-            {NAV_SECTIONS.map((section) => (
+            {navSections.map((section) => (
               <div key={section.label} className="aws-nav-group">
                 <div className="aws-nav-label">{section.label}</div>
                 {section.items.map((item) => (
