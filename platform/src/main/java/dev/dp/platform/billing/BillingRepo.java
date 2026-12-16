@@ -67,6 +67,10 @@ public class BillingRepo {
                           and b.past_due_since is not null
                           and b.past_due_since <= :cutoff
                           and t.suspended_at is null
+                          and t.plan <> 'custom'
+                          and not exists (
+                              select 1 from team_custom_plans cp where cp.team_id = t.id
+                          )
                         """)
                 .param("cutoff", java.sql.Timestamp.from(cutoff))
                 .query(UUID.class).list();

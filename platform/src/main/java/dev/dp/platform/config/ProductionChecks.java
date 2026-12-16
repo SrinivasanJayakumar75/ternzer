@@ -41,6 +41,10 @@ public class ProductionChecks implements ApplicationRunner {
             log.error("SECURITY: DP_API_TOKEN is shorter than 24 characters");
             problems++;
         }
+        if (props.adminToken() != null && !props.adminToken().isBlank() && props.adminToken().length() < 24) {
+            log.error("SECURITY: DP_ADMIN_TOKEN is shorter than 24 characters");
+            problems++;
+        }
         String dbPassword = env.getProperty("spring.datasource.password", "");
         if (dbPassword == null || dbPassword.isBlank() || "dp".equals(dbPassword)) {
             log.error("SECURITY: the Postgres password is the default value");

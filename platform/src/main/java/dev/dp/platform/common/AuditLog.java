@@ -70,6 +70,7 @@ public class AuditLog {
                                 """).param("id", subjectId).query(UUID.class).optional().orElse(null);
                 case "project" -> jdbc.sql("select team_id from projects where id = :id")
                         .param("id", subjectId).query(UUID.class).optional().orElse(null);
+                case "team" -> subjectId;
                 default -> null;
             };
         } catch (Exception e) {

@@ -21,6 +21,41 @@ function memory(mb: number) {
   return `${mb} MB`;
 }
 
+function money(amountMinor: number, currency: string) {
+  try {
+    const code = currency.toUpperCase();
+    return new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: code === 'INR' ? 0 : 2,
+    }).format(amountMinor / 100);
+  } catch {
+    return `₹${Math.round(amountMinor / 100)}`;
+  }
+}
+
+function when(value?: string | null) {
+  if (!value) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(value));
+}
+
+function statusLabel(status: string) {
+  switch (status) {
+    case 'active':
+      return 'Active';
+    case 'past_due':
+      return 'Payment past due';
+    case 'canceled':
+      return 'Canceled';
+    default:
+      return status;
+  }
+}
+
 export default function TeamUsage() {
   const { teamId, me } = useAuth();
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -51,10 +86,13 @@ export default function TeamUsage() {
     );
   }
 
+  const custom = usage?.customPlan ?? null;
   const projectPct = pct(usage?.projects ?? 0, usage?.projectLimit ?? 0);
   const servicePct = pct(usage?.services ?? 0, usage?.serviceLimit ?? 0);
   const cpuPct = pct(usage?.cpuUsed ?? 0, usage?.cpuLimit ?? 0);
   const memoryPct = pct(usage?.memoryUsedMb ?? 0, usage?.memoryLimitMb ?? 0);
+  const nextInvoice = when(custom?.nextInvoiceAt);
+  const contractEnd = when(custom?.contractEnd);
 
   return (
     <div className="page">
@@ -62,7 +100,7 @@ export default function TeamUsage() {
         <div>
           <h1 className="page-title">Usage</h1>
           <div className="page-sub">
-            {team?.name} · {usage?.planName ?? 'Free'} plan
+            {team?.name} / {usage?.planName ?? 'Free'} plan
           </div>
         </div>
         <div className="page-actions">
@@ -71,6 +109,55 @@ export default function TeamUsage() {
           </button>
         </div>
       </div>
+
+      {usage?.plan === 'custom' && custom && (
+        <div className="card card-pad" style={{ marginBottom: 18 }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <span className="card-title">Custom plan billing</span>
+            <span className={`chip${custom.status === 'active' ? ' chip-ok' : ''}`}>
+              {statusLabel(custom.status)}
+            </span>
+          </div>
+          <div className="row" style={{ alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
+            <b style={{ fontSize: 22 }}>
+              {money(custom.priceMinor, custom.currency)}
+            </b>
+            <span className="note">
+              {custom.billingInterval === 'year' ? '/ year' : '/ month'} / flat invoice price
+            </span>
+          </div>
+          <div className="note" style={{ marginBottom: 6 }}>
+            {custom.name} is billed at a fixed negotiated price. The usage below is measured against
+            your custom hard limits and does not change your invoice. Exceeding a limit blocks new
+            resources instead of adding metered charges.
+          </div>
+          {nextInvoice && (
+            <div className="billing-stat-row">
+              <span>Next invoice</span>
+              <b>{nextInvoice}</b>
+            </div>
+          )}
+          {contractEnd && (
+            <div className="billing-stat-row">
+              <span>Contract ends</span>
+              <b>{contractEnd}</b>
+            </div>
+          )}
+          {custom.invoiceNote && (
+            <div className="billing-stat-row">
+              <span>Invoice note</span>
+              <b>{custom.invoiceNote}</b>
+            </div>
+          )}
+          <div className="note" style={{ marginTop: 10 }}>
+            To change limits or contract details, contact{' '}
+            <a href="mailto:monotron@monotron.in" style={{ color: 'var(--accent)' }}>
+              monotron@monotron.in
+            </a>
+            .
+          </div>
+        </div>
+      )}
 
       <div className="stat-grid" style={{ marginBottom: 18 }}>
         <div className="stat">
@@ -146,7 +233,15 @@ export default function TeamUsage() {
       </div>
 
       <div className="note" style={{ marginTop: 16 }}>
-        {usage?.plan === 'free' ? (
+        {usage?.plan === 'custom' ? (
+          <>
+            Limits are managed by Ternzer for your custom plan.{' '}
+            <Link to="/billing" style={{ color: 'var(--accent)' }}>
+              View custom billing
+            </Link>{' '}
+            for price and invoice details.
+          </>
+        ) : usage?.plan === 'free' ? (
           <>
             Hobby includes 10 projects, 10 services, 1 vCPU, and 2 GB RAM.{' '}
             <Link to="/billing" style={{ color: 'var(--accent)' }}>

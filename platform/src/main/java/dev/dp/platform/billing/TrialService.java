@@ -64,6 +64,12 @@ public class TrialService {
         stopTeamServices(teamId);
     }
 
+    /** Suspends a custom-plan workspace without downgrading teams.plan to free. */
+    public void suspendTeamPreservingPlan(UUID teamId) {
+        authRepo.suspendTeamPreservingPlan(teamId);
+        stopTeamServices(teamId);
+    }
+
     /** Clear the suspension and bring the latest deployments back after payment. */
     public void activateTeam(UUID teamId, String plan) {
         Team before = authRepo.findTeam(teamId).orElse(null);

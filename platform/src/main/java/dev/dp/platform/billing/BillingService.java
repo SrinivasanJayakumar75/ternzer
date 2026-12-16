@@ -57,7 +57,8 @@ public class BillingService {
             boolean suspended,
             boolean hasSubscription,
             String provider,
-            List<PlanView> plans
+            List<PlanView> plans,
+            CustomPlanView customPlan
     ) {
     }
 
@@ -66,21 +67,25 @@ public class BillingService {
     private final DpProperties props;
     private final PolarClient polar;
     private final TrialService trials;
+    private final PlanResolver planResolver;
 
     public BillingService(BillingRepo repo, AuthRepo authRepo, DpProperties props, PolarClient polar,
-                          TrialService trials) {
+                          TrialService trials, PlanResolver planResolver) {
         this.repo = repo;
         this.authRepo = authRepo;
         this.props = props;
         this.polar = polar;
         this.trials = trials;
+        this.planResolver = planResolver;
     }
 
     public BillingView view(UUID teamId) {
         Team team = authRepo.findTeam(teamId).orElseThrow(() -> ApiException.notFound("team"));
         BillingRepo.BillingRow row = repo.find(teamId);
         DpProperties.Polar p = props.polar();
-        PlanLimits.Limits current = PlanLimits.forPlan(team.plan());
+        PlanResolver.Resolved resolved = planResolver.resolve(team);
+        PlanLimits.Limits current = resolved.limits();
+        CustomPlan custom = resolved.custom();
         String interval = DpProperties.Polar.normalizeInterval(row.billingInterval());
         List<PlanView> plans = PlanLimits.all().stream()
                 .map(plan -> new PlanView(
@@ -98,6 +103,27 @@ public class BillingService {
                         plan.paid() && p.configured() && p.checkoutConfigured(plan.id(), "month"),
                         plan.paid() && p.configured() && p.checkoutConfigured(plan.id(), "year")))
                 .toList();
+        if (custom != null) {
+            return new BillingView(
+                    team.plan(),
+                    custom.name(),
+                    custom.status(),
+                    p.configured(),
+                    custom.priceMinor(),
+                    "usd".equalsIgnoreCase(custom.currency()) ? custom.priceMinor() : 0L,
+                    custom.billingInterval(),
+                    custom.currency(),
+                    p.trialDays(),
+                    null,
+                    null,
+                    team.trialEndsAt(),
+                    false,
+                    team.suspendedAt() != null,
+                    false,
+                    "invoice",
+                    plans,
+                    custom.view());
+        }
         return new BillingView(
                 team.plan(),
                 current.name(),
@@ -115,7 +141,8 @@ public class BillingService {
                 team.suspendedAt() != null,
                 row.polarSubscriptionId() != null,
                 "polar",
-                plans);
+                plans,
+                null);
     }
 
     public String startCheckout(AuthPrincipal principal, String requestedPlan, String requestedInterval,
@@ -126,6 +153,7 @@ public class BillingService {
         if (!PlanLimits.isPaid(plan)) {
             throw ApiException.badRequest("choose a paid plan: hobby or pro");
         }
+        requireNotCustom(principal.teamId());
         if (!props.polar().configured() || !props.polar().checkoutConfigured(plan, interval)) {
             throw new ApiException(503, "Billing is not configured for the " + plan
                     + " plan billed " + ("year".equals(interval) ? "yearly" : "monthly")
@@ -145,6 +173,7 @@ public class BillingService {
     }
 
     public String startPortal(AuthPrincipal principal) {
+        requireNotCustom(principal.teamId());
         if (!props.polar().configured()) {
             throw new ApiException(503, "Billing is not configured. Set DP_POLAR_ACCESS_TOKEN, "
                     + "a Polar product id and DP_POLAR_WEBHOOK_SECRET.");
@@ -154,6 +183,13 @@ public class BillingService {
             throw ApiException.conflict("No billing account exists for this team yet. Start a trial first.");
         }
         return polar.createPortalUrl(principal.teamId());
+    }
+
+    private void requireNotCustom(UUID teamId) {
+        Team team = authRepo.findTeam(teamId).orElse(null);
+        if (team != null && planResolver.resolve(team).isCustom()) {
+            throw ApiException.conflict("This workspace is on a custom invoice plan. Contact billing to change it.");
+        }
     }
 
     /**
@@ -180,6 +216,10 @@ public class BillingService {
             log.warn("Polar subscription webhook has no known team: {}", data.path("id").asText());
             return;
         }
+        if (isCustomTeam(teamId)) {
+            log.warn("Ignoring Polar subscription webhook for custom-plan team {}", teamId);
+            return;
+        }
         String status = text(data, "status", "inactive");
         String customerId = text(data.path("customer"), "id", text(data, "customer_id", null));
         String subscriptionId = text(data, "id", null);
@@ -202,6 +242,10 @@ public class BillingService {
     private void applyCustomerState(JsonNode data) {
         UUID teamId = resolveTeam(data);
         if (teamId == null || authRepo.findTeam(teamId).isEmpty()) return;
+        if (isCustomTeam(teamId)) {
+            log.warn("Ignoring Polar customer-state webhook for custom-plan team {}", teamId);
+            return;
+        }
         String customerId = text(data, "id", null);
         JsonNode subscriptions = data.path("active_subscriptions");
         if (subscriptions.isArray() && !subscriptions.isEmpty()) {
@@ -305,6 +349,10 @@ public class BillingService {
 
     private static boolean entitled(String status) {
         return status != null && ENTITLED.contains(status);
+    }
+
+    private boolean isCustomTeam(UUID teamId) {
+        return authRepo.findTeam(teamId).map(team -> planResolver.resolve(team).isCustom()).orElse(false);
     }
 
     private UUID resolveTeam(JsonNode data) {

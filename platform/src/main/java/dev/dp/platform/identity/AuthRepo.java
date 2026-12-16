@@ -257,6 +257,11 @@ public class AuthRepo {
                 .param("id", id).update();
     }
 
+    public void suspendTeamPreservingPlan(UUID id) {
+        jdbc.sql("update teams set suspended_at = coalesce(suspended_at, now()) where id = :id")
+                .param("id", id).update();
+    }
+
     public void activatePlan(UUID id, String plan) {
         jdbc.sql("""
                         update teams

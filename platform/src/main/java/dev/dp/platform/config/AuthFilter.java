@@ -47,6 +47,8 @@ public class AuthFilter extends OncePerRequestFilter {
         if (path.equals("/api/v1/auth/google/start") || path.equals("/api/v1/auth/google/callback")) return true;
         if (path.equals("/api/v1/public/config")) return true;
         if (path.startsWith("/api/v1/hooks/")) return true;
+        // Admin endpoints authenticate with a dedicated DP_ADMIN_TOKEN inside the controller.
+        if (path.equals("/api/v1/admin") || path.startsWith("/api/v1/admin/")) return true;
         return !path.startsWith("/api/");
     }
 

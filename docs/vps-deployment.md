@@ -117,6 +117,7 @@ Fill these values in `.env`:
 | `DP_DASHBOARD_URL` | `https://console.example.com` |
 | `DP_SECRET_KEY` | Generated secret; back this up separately |
 | `DP_API_TOKEN` | Generated secret |
+| `DP_ADMIN_TOKEN` | Optional generated secret for operator-only custom-plan API (`openssl rand -base64 36`) |
 | `DP_DB_PASSWORD` | Generated secret |
 | `DP_BOOTSTRAP_EMAIL` | First owner email |
 | `DP_BOOTSTRAP_PASSWORD` | 16+ random characters for first boot |
@@ -477,6 +478,26 @@ no longer exists, including containers left behind by an interrupted rollout.
 
 Custom DNS records are not managed by Ternzer and must be removed at the customer's DNS
 provider. Volumes are deleted permanently.
+
+## Custom plans (invoice customers)
+
+Custom plans are configured in the same API/database deployment - no separate admin service.
+Set `DP_ADMIN_TOKEN` (24+ random characters) in `.env`, then recreate `api`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api
+export DP_URL=https://console.ternzer.com
+export DP_ADMIN_TOKEN=<value from .env>
+scripts/custom-plan.sh teams customer@example.com
+```
+
+Use `scripts/custom-plan.sh set <team-id> '<json>'` with the negotiated name, `priceMinor`,
+`currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), hard limits, contract dates,
+`nextInvoiceAt`, and `invoiceNote`. The API validates limits, stores the plan, assigns
+`teams.plan='custom'`, resumes a suspended workspace, and writes an audit event. `suspend`,
+`resume`, and `remove` are in the same script. See README "Custom plans (invoice customers)"
+for a full JSON example and current enforcement scope (projects, services, CPU, RAM, domains;
+no storage or egress quotas yet).
 
 ## Troubleshooting
 

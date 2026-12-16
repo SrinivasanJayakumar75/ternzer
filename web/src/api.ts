@@ -88,6 +88,24 @@ export type DnsCheck = {
   records: DnsRecord[];
   issues: string[];
 };
+export type CustomPlanInfo = {
+  name: string;
+  priceMinor: number;
+  currency: string;
+  billingInterval: 'month' | 'year';
+  status: 'active' | 'past_due' | 'canceled' | string;
+  projectLimit: number;
+  serviceLimit: number;
+  teamCpuLimit: number;
+  teamMemoryLimitMb: number;
+  serviceCpuLimit: number;
+  serviceMemoryLimitMb: number;
+  domainLimit: number;
+  contractStart?: string | null;
+  contractEnd?: string | null;
+  nextInvoiceAt?: string | null;
+  invoiceNote?: string | null;
+};
 export type Usage = {
   plan: string;
   planName: string;
@@ -103,6 +121,7 @@ export type Usage = {
   serviceCpuLimit: number;
   serviceMemoryLimitMb: number;
   domainLimit: number;
+  customPlan?: CustomPlanInfo | null;
 };
 export type Plan = {
   id: string;
@@ -137,6 +156,7 @@ export type Billing = {
   hasSubscription: boolean;
   provider: string;
   plans: Plan[];
+  customPlan?: CustomPlanInfo | null;
 };
 export type ServiceCard = { service: Service; domains: Domain[]; latest: Deployment | null };
 export type Overview = { project: Project; environments: Environment[]; services: ServiceCard[]; usage: Usage };

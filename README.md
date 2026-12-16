@@ -361,6 +361,7 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | Variable | Default | Meaning |
 |---|---|---|
 | `DP_API_TOKEN` | `dev-token` | Legacy bootstrap bearer token (`default` team) |
+| `DP_ADMIN_TOKEN` | - | Operator-only token for `/api/v1/admin/**` (custom plan management); never exposed to customer sessions |
 | `DP_DASHBOARD_URL` | `http://localhost:3000` | Where `:8090/` redirects humans |
 | `DP_APPS_DOMAIN` | `apps.localhost` | Suffix for generated hostnames |
 | `DP_INGRESS_IP` | — | Public IPv4 for apex/root domain A records |
@@ -461,6 +462,55 @@ Plan changes and cancellation use the Polar customer portal.
 
 Billing is optional: when the Polar variables are unset, the landing page and free plan
 still work and the Billing page explains that the instance is not configured.
+
+### Custom plans (invoice customers)
+
+For negotiated flat-rate customers, set `DP_ADMIN_TOKEN` (24+ random characters) in `.env`,
+restart `api`, and use the operator-only Admin API. This is not a separate deployment and is
+never available through customer sessions or team roles. All changes are written to the team
+audit log.
+
+Find the team id, then create or replace its custom plan:
+
+```bash
+export DP_URL=https://console.ternzer.com
+export DP_ADMIN_TOKEN=<operator secret>
+
+scripts/custom-plan.sh teams customer@example.com
+scripts/custom-plan.sh set <team-id> '{
+  "name": "Growth",
+  "priceMinor": 5000000,
+  "currency": "inr",
+  "billingInterval": "month",
+  "projectLimit": 50,
+  "serviceLimit": 50,
+  "teamCpuLimit": 8,
+  "teamMemoryLimitMb": 16384,
+  "serviceCpuLimit": 4,
+  "serviceMemoryLimitMb": 8192,
+  "domainLimit": 25,
+  "contractStart": "2026-12-16",
+  "contractEnd": "2027-03-31",
+  "nextInvoiceAt": "2027-01-01T00:00:00Z",
+  "invoiceNote": "Invoice #001 / NET-15"
+}'
+```
+
+- `priceMinor` is in the smallest currency unit (paise for INR, cents for USD).
+- `currency` is `inr` or `usd`; `billingInterval` is `month` or `year`.
+- `status` is optional: `active` (default), `past_due`, or `canceled`.
+- `serviceCpuLimit <= teamCpuLimit` and `serviceMemoryLimitMb <= teamMemoryLimitMb`.
+- `scripts/custom-plan.sh suspend <team-id>` stops the workspace while keeping its plan;
+  `resume <team-id>` restarts it. `remove <team-id>` deletes the custom plan and returns the
+  workspace to Free. Lowering limits does not resize existing services; creating a service
+  or resizing a service beyond the per-service or workspace caps is rejected.
+
+The customer's Billing page shows the custom plan price, billing interval, contract dates,
+invoice details and hard caps instead of Polar checkout. The Usage page shows the same
+usage-vs-limit bars as Hobby/Pro, marked as flat-rate (usage does not alter the invoice).
+Polar checkout, portal and webhooks are ignored for custom-plan teams. Only projects,
+services, CPU, RAM and custom domains are enforced; storage/egress quotas are not yet
+implemented, so do not promise them in a custom contract.
 
 ## Domains and DNS
 

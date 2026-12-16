@@ -50,6 +50,7 @@ management:
 
 dp:
   api-token: ${DP_API_TOKEN:dev-token}
+  admin-token: ${DP_ADMIN_TOKEN:}
   apps-domain: ${DP_APPS_DOMAIN:apps.localhost}
   data-dir: ${DP_DATA_DIR:./data}
   docker-network: ${DP_DOCKER_NETWORK:dp-apps}

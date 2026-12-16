@@ -1,6 +1,8 @@
 package dev.dp.platform.identity;
 
+import dev.dp.platform.billing.CustomPlanView;
 import dev.dp.platform.billing.PlanLimits;
+import dev.dp.platform.billing.PlanResolver;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.Passwords;
 import dev.dp.platform.projects.ProjectRepo;
@@ -33,10 +35,12 @@ public class AuthService {
 
     private final AuthRepo repo;
     private final ProjectRepo projects;
+    private final PlanResolver plans;
 
-    public AuthService(AuthRepo repo, ProjectRepo projects) {
+    public AuthService(AuthRepo repo, ProjectRepo projects, PlanResolver plans) {
         this.repo = repo;
         this.projects = projects;
+        this.plans = plans;
     }
 
     @Transactional
@@ -314,6 +318,10 @@ public class AuthService {
 
     public void assertNotSuspended(UUID teamId) {
         if (isSuspended(teamId)) {
+            Team team = repo.findTeam(teamId).orElse(null);
+            if (team != null && "custom".equalsIgnoreCase(team.plan())) {
+                throw new ApiException(402, "Your custom plan workspace is suspended. Contact billing to restore access.");
+            }
             throw new ApiException(402, "Your free trial has ended. Subscribe to continue deploying.");
         }
     }
@@ -379,12 +387,14 @@ public class AuthService {
     public record Usage(String plan, String planName, long projects, long services, long deployments,
                         int projectLimit, int serviceLimit,
                         double cpuUsed, double cpuLimit, int memoryUsedMb, int memoryLimitMb,
-                        double serviceCpuLimit, int serviceMemoryLimitMb, int domainLimit) {
+                        double serviceCpuLimit, int serviceMemoryLimitMb, int domainLimit,
+                        CustomPlanView customPlan) {
     }
 
     public Usage usage(UUID teamId) {
         Team team = repo.findTeam(teamId).orElseThrow(() -> ApiException.notFound("team"));
-        PlanLimits.Limits limits = PlanLimits.forPlan(team.plan());
+        PlanResolver.Resolved resolved = plans.resolve(team);
+        PlanLimits.Limits limits = resolved.limits();
         long projects = repo.countProjects(teamId);
         long services = repo.countServices(teamId);
         long deployments = repo.countDeployments(teamId);
@@ -402,7 +412,8 @@ public class AuthService {
                 limits.teamMemoryLimitMb(),
                 limits.serviceCpuLimit(),
                 limits.serviceMemoryLimitMb(),
-                limits.domainLimit());
+                limits.domainLimit(),
+                resolved.custom() == null ? null : resolved.custom().view());
     }
 
     public boolean ensureDemoUser() {
