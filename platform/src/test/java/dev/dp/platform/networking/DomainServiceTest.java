@@ -50,7 +50,7 @@ class DomainServiceTest {
                 "_dp-verify.example.com|TXT", List.of("\"" + expected + "\""),
                 "example.com|A", List.of("203.0.113.10")));
 
-        DnsCheck check = new DomainService(null, props("apps.example.com", "203.0.113.10"), dns).check(d);
+        DnsCheck check = new DomainService(null, props("apps.example.com", "203.0.113.10"), dns, null).check(d);
 
         assertTrue(check.apex());
         assertTrue(check.ownershipVerified());
@@ -68,7 +68,7 @@ class DomainServiceTest {
                 "_dp-verify.app.example.com|TXT", List.of("\"" + expected + "\""),
                 "app.example.com|CNAME", List.of("elsewhere.example.net.")));
 
-        DnsCheck check = new DomainService(null, props("apps.example.com", ""), dns).check(d);
+        DnsCheck check = new DomainService(null, props("apps.example.com", ""), dns, null).check(d);
 
         assertFalse(check.apex());
         assertTrue(check.ownershipVerified());

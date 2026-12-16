@@ -35,11 +35,14 @@ public class DomainService {
     private final DomainRepo repo;
     private final DpProperties props;
     private final DnsResolver dns;
+    private final CertificateStore certificates;
 
-    public DomainService(DomainRepo repo, DpProperties props, DnsResolver dns) {
+    public DomainService(DomainRepo repo, DpProperties props, DnsResolver dns,
+                         CertificateStore certificates) {
         this.repo = repo;
         this.props = props;
         this.dns = dns;
+        this.certificates = certificates;
     }
 
     /** Every service gets a deterministic platform hostname: <name>-<id>.apps.example.com */
@@ -49,7 +52,7 @@ public class DomainService {
     }
 
     public List<Domain> list(UUID serviceId) {
-        return repo.listByService(serviceId);
+        return repo.listByService(serviceId).stream().map(this::refresh).toList();
     }
 
     public void deleteAll(UUID serviceId) {
@@ -57,7 +60,31 @@ public class DomainService {
     }
 
     public List<DomainView> listTeam(UUID teamId) {
-        return repo.listByTeam(teamId);
+        return repo.listByTeam(teamId).stream().map(this::refreshView).toList();
+    }
+
+    /** Reconciles the stored certificate state with Traefik's ACME store. */
+    public Domain refresh(Domain d) {
+        String state = certificateState(d);
+        if (!state.equalsIgnoreCase(d.certState())) {
+            repo.updateCertState(d.id(), state);
+            return new Domain(d.id(), d.serviceId(), d.hostname(), d.custom(), state,
+                    d.verifiedAt(), d.createdAt());
+        }
+        return d;
+    }
+
+    private DomainView refreshView(DomainView v) {
+        Domain refreshed = refresh(new Domain(v.id(), v.serviceId(), v.hostname(), v.custom(),
+                v.certState(), v.verifiedAt(), v.createdAt()));
+        return new DomainView(v.id(), v.serviceId(), v.serviceName(), v.projectId(), v.projectName(),
+                v.hostname(), v.custom(), refreshed.certState(), v.verifiedAt(), v.createdAt());
+    }
+
+    private String certificateState(Domain d) {
+        if (d.custom() && d.verifiedAt() == null) return "PENDING";
+        if (certificates != null && certificates.hasCertificate(d.hostname())) return "ACTIVE";
+        return "ISSUING";
     }
 
     public List<DomainTarget> targets(UUID teamId) {
@@ -81,11 +108,11 @@ public class DomainService {
         Domain d = repo.find(domainId).orElseThrow(() -> ApiException.notFound("domain"));
         if (!d.custom() || d.verifiedAt() != null) {
             if (d.verifiedAt() == null) repo.markVerified(domainId);
-            return repo.find(domainId).orElseThrow();
+            return refresh(repo.find(domainId).orElseThrow());
         }
         if (hasOwnershipTxt(d)) {
             repo.markVerified(domainId);
-            return repo.find(domainId).orElseThrow();
+            return refresh(repo.find(domainId).orElseThrow());
         }
         throw ApiException.conflict(
                 "TXT record not found. Create TXT _dp-verify." + d.hostname() + " = \"" + expectedTxtValue(d)
@@ -98,6 +125,7 @@ public class DomainService {
     }
 
     public DnsCheck check(Domain d) {
+        refresh(d);
         String host = normalizeHost(d.hostname());
         String expected = expectedTxtValue(d);
         String cnameTarget = normalizeHost(props.appsDomain());

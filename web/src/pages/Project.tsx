@@ -27,6 +27,19 @@ function publicUrl(hostname: string) {
   return `${window.location.protocol === 'https:' ? 'https' : 'http'}://${hostname}`;
 }
 
+function certLabel(state: string) {
+  switch (state.toUpperCase()) {
+    case 'PENDING':
+      return 'ownership pending';
+    case 'ISSUING':
+      return 'certificate issuing';
+    case 'ACTIVE':
+      return 'certificate active';
+    default:
+      return state.toLowerCase();
+  }
+}
+
 function ago(iso?: string | null) {
   if (!iso) return '—';
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -1548,7 +1561,7 @@ function ServicePanel({
                       </td>
                       <td className="muted">{domain.custom ? 'custom' : 'default'}</td>
                       <td>
-                        <span className="chip">{domain.certState.toLowerCase()}</span>
+                        <span className="chip">{certLabel(domain.certState)}</span>
                       </td>
                       <td className="right">
                         <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>

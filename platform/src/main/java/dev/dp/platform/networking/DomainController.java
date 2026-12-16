@@ -2,6 +2,7 @@ package dev.dp.platform.networking;
 
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.config.DpProperties;
+import dev.dp.platform.deployments.DeploymentOrchestrator;
 import dev.dp.platform.services.ServiceRepo;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,16 +35,19 @@ public class DomainController {
     private final DpProperties props;
     private final dev.dp.platform.common.Tenancy tenancy;
     private final dev.dp.platform.identity.AuthService auth;
+    private final DeploymentOrchestrator orchestrator;
 
     public DomainController(DomainService domains, DomainRepo repo, ServiceRepo services, DpProperties props,
                             dev.dp.platform.common.Tenancy tenancy,
-                            dev.dp.platform.identity.AuthService auth) {
+                            dev.dp.platform.identity.AuthService auth,
+                            DeploymentOrchestrator orchestrator) {
         this.domains = domains;
         this.repo = repo;
         this.services = services;
         this.props = props;
         this.tenancy = tenancy;
         this.auth = auth;
+        this.orchestrator = orchestrator;
     }
 
     @GetMapping("/domains")
@@ -79,7 +83,15 @@ public class DomainController {
     @PostMapping("/domains/{id}/verify")
     public Domain verify(@PathVariable UUID id) {
         tenancy.assertDomain(id);
-        return domains.verify(id);
+        Domain before = repo.find(id).orElseThrow(() -> ApiException.notFound("domain"));
+        Domain verified = domains.verify(id);
+        if (before.verifiedAt() == null && verified.verifiedAt() != null
+                && !auth.isSuspended(tenancy.teamId())) {
+            // Traefik routes are immutable deploy artifacts: redeploy so the now-verified
+            // hostname is added and Let's Encrypt can issue its certificate.
+            orchestrator.request(verified.serviceId(), "domain ownership verified", null);
+        }
+        return verified;
     }
 
     @GetMapping("/domains/{id}/dns")
@@ -110,7 +122,12 @@ public class DomainController {
     @DeleteMapping("/domains/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         tenancy.assertDomain(id);
+        Domain domain = repo.find(id).orElseThrow(() -> ApiException.notFound("domain"));
         repo.delete(id);
+        if (!auth.isSuspended(tenancy.teamId()) && services.find(domain.serviceId()).isPresent()) {
+            // Remove the hostname from the running route immediately.
+            orchestrator.request(domain.serviceId(), "domain removed", null);
+        }
         return ResponseEntity.noContent().build();
     }
 }

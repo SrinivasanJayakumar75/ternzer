@@ -20,6 +20,19 @@ const STATUS_LABEL: Record<string, string> = {
   pending: 'Setup needed',
 };
 
+function certLabel(state: string) {
+  switch (state.toUpperCase()) {
+    case 'PENDING':
+      return 'ownership pending';
+    case 'ISSUING':
+      return 'certificate issuing';
+    case 'ACTIVE':
+      return 'certificate active';
+    default:
+      return state.toLowerCase();
+  }
+}
+
 function statusClass(status: string) {
   if (status === 'active' || status === 'verified') return 'chip chip-ok';
   if (status === 'pending_dns' || status === 'pending') return 'chip chip-warn';
@@ -163,7 +176,7 @@ export default function Domains() {
   async function verifyDomain(domain: DomainView) {
     try {
       await api.verifyDomain(domain.id);
-      toast('Ownership verified');
+      toast('Ownership verified — redeploy queued; certificate will be issued');
       await load();
       setCheckTick((v) => v + 1);
     } catch (e) {
@@ -305,7 +318,7 @@ export default function Domains() {
                     <span className={statusClass(status)}>{STATUS_LABEL[status] ?? status}</span>
                   </td>
                   <td>
-                    <span className="chip">{domain.certState.toLowerCase()}</span>
+                    <span className="chip">{certLabel(domain.certState)}</span>
                   </td>
                   <td className="dim">{ago(domain.createdAt)}</td>
                   <td className="right">

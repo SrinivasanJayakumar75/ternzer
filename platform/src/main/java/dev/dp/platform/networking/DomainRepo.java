@@ -106,8 +106,13 @@ public class DomainRepo {
     }
 
     public void markVerified(UUID id) {
-        jdbc.sql("update domains set verified_at = now(), cert_state = 'ACTIVE' where id = :id")
+        jdbc.sql("update domains set verified_at = now(), cert_state = 'ISSUING' where id = :id")
                 .param("id", id).update();
+    }
+
+    public void updateCertState(UUID id, String state) {
+        jdbc.sql("update domains set cert_state = :state where id = :id and cert_state is distinct from :state")
+                .param("state", state).param("id", id).update();
     }
 
     public void delete(UUID id) {
