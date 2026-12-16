@@ -44,6 +44,34 @@ public class MailService {
         }
     }
 
+    public boolean sendVerification(String email, String name, String link) {
+        if (!configured()) {
+            log.warn("verification email requested but DP_SMTP_HOST is not configured");
+            return false;
+        }
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(from);
+            message.setTo(email);
+            message.setSubject("Verify your Ternzer email");
+            message.setText("""
+                    Hi %s,
+
+                    Confirm your email address to activate your Ternzer workspace:
+
+                    %s
+
+                    This link expires in 24 hours. If you did not create this account, you can
+                    ignore this email.
+                    """.formatted(name == null || name.isBlank() ? "there" : name, link));
+            mail.send(message);
+            return true;
+        } catch (Exception e) {
+            log.error("could not send verification email", e);
+            return false;
+        }
+    }
+
     public boolean sendPasswordReset(String email, String name, String link) {
         if (!configured()) {
             log.warn("password reset requested but DP_SMTP_HOST is not configured");

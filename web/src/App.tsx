@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { activeTeam, api, Me, setActiveTeam } from './api';
 import { AppShell } from './components/AppShell';
 import Landing from './pages/Landing';
@@ -12,6 +12,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import Projects from './pages/Projects';
 import Project from './pages/Project';
 import Domains from './pages/Domains';
@@ -91,6 +92,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
 function RequireAuth() {
   const { me, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
     return (
       <div className="splash">
@@ -99,6 +101,9 @@ function RequireAuth() {
     );
   }
   if (!me) return <Navigate to="/login" replace />;
+  if (!me.user.emailVerifiedAt && location.pathname !== '/verify-email') {
+    return <Navigate to="/verify-email" replace />;
+  }
   return <Outlet />;
 }
 
@@ -116,6 +121,7 @@ export default function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
             <Route path="/app" element={<Projects />} />

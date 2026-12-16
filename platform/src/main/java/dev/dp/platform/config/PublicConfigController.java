@@ -27,6 +27,7 @@ public class PublicConfigController {
         out.put("signupEnabled", props.signupEnabled());
         out.put("billingConfigured", props.polar().configured());
         out.put("passwordResetEnabled", mail.configured());
+        out.put("emailVerificationRequired", true);
         out.put("githubEnabled", props.githubConfigured());
         out.put("googleEnabled", props.googleConfigured());
         return out;

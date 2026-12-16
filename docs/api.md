@@ -25,22 +25,25 @@ Errors are JSON: `{ "error": "message", "at": "timestamp" }`.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/auth/signup` | `{ "name", "email", "password", "teamName"? }` | creates user + team + `my-app` project, sets session cookie |
+| POST | `/auth/signup` | `{ "name", "email", "password", "teamName"? }` | creates unverified user + team + `my-app` project, sends verification email, sets session cookie; returns 503 without SMTP |
 | POST | `/auth/login` | `{ "email", "password" }` | sets session cookie; rate-limited by email + IP |
+| POST | `/auth/verify-email` | `{ "token" }` | verifies a signup email token (public; single-use, 24-hour expiry) |
+| POST | `/auth/resend-verification` | | resends the verification email for the logged-in unverified user; rate-limited |
 | POST | `/auth/forgot-password` | `{ "email" }` | sends a 1-hour single-use reset link when SMTP is configured; always returns `{ ok: true }` |
-| POST | `/auth/reset-password` | `{ "token", "password" }` | changes the password and revokes all sessions for that user |
+| POST | `/auth/reset-password` | `{ "token", "password" }` | changes the password, verifies the email, and revokes all sessions for that user |
 | POST | `/auth/logout` | | deletes the session and clears the cookie |
 | GET | `/auth/github/start?mode=login&returnTo=/app` | | redirects to GitHub OAuth; use `mode=connect` for repo linking (requires a session) |
 | GET | `/auth/github/callback` | | OAuth callback; links/creates the user, stores the token, sets the session cookie |
 | GET | `/auth/google/start?returnTo=/app` | | redirects to Google OAuth for login or signup |
 | GET | `/auth/google/callback` | | OAuth callback; links/creates the user and sets the session cookie |
-| GET | `/auth/me` | | `{ user, teams: [{ team, role }], activeTeamId }` |
+| GET | `/auth/me` | | `{ user: { ..., emailVerifiedAt }, teams: [{ team, role }], activeTeamId }` |
+<!-- unverified sessions may only call /auth/me, /auth/verify-email, /auth/resend-verification and /auth/logout -->
 | GET | `/auth/tokens` | | tokens for the active team (never the secret) |
 | POST | `/auth/tokens` | `{ "name": "ci", "teamId"?: uuid }` | returns `{ token, value }` — `value` shown once |
 | DELETE | `/auth/tokens/{id}` | | revoke |
 
 Public runtime flags (no session): `GET /api/v1/public/config` returns
-`{ demoEnabled, signupEnabled, billingConfigured, passwordResetEnabled, githubEnabled, googleEnabled }`.
+`{ demoEnabled, signupEnabled, billingConfigured, passwordResetEnabled, emailVerificationRequired, githubEnabled, googleEnabled }`.
 The auth pages use this to hide demo credentials, closed signup, and social-login buttons.
 
 ## Google

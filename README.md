@@ -24,6 +24,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | **GitHub OAuth login** with account linking + repo scope for private repositories | ✅ |
 | **Google OAuth login/signup** with verified-email account linking | ✅ |
 | Sessions (HttpOnly, Secure in production, SameSite=Lax, 30 days) | ✅ |
+| Email verification for every new email/password signup (24-hour single-use links) | ✅ |
 | Self-service password reset over SMTP (1-hour single-use links) | ✅ |
 | Teams, memberships (`OWNER` / `ADMIN` / `MEMBER`), team switcher | ✅ |
 | Per-team API tokens, revocation, last-used tracking | ✅ |

@@ -31,7 +31,9 @@ public class AuthRepo {
 
     private static final RowMapper<User> USER = (rs, i) -> new User(
             rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("name"),
-            rs.getTimestamp("created_at").toInstant());
+            rs.getTimestamp("created_at").toInstant(),
+            rs.getTimestamp("email_verified_at") == null ? null
+                    : rs.getTimestamp("email_verified_at").toInstant());
 
     private static final RowMapper<Team> TEAM = (rs, i) -> new Team(
             rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("plan"),
@@ -100,6 +102,50 @@ public class AuthRepo {
 
     public long countUsers() {
         return jdbc.sql("select count(*) from users").query(Long.class).single();
+    }
+
+    public void markEmailVerified(UUID userId) {
+        jdbc.sql("update users set email_verified_at = coalesce(email_verified_at, now()) where id = :id")
+                .param("id", userId).update();
+    }
+
+    public record VerificationRow(UUID id, UUID userId, Instant expiresAt, Instant usedAt) {
+    }
+
+    public void deleteVerificationsForUser(UUID userId) {
+        jdbc.sql("delete from email_verifications where user_id = :u").param("u", userId).update();
+    }
+
+    public void createEmailVerification(UUID userId, String email, String tokenHash, Instant expiresAt) {
+        jdbc.sql("""
+                        insert into email_verifications (id, user_id, email, token_hash, expires_at)
+                        values (:id, :u, :e, :h, :x)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("u", userId)
+                .param("e", email)
+                .param("h", tokenHash)
+                .param("x", java.sql.Timestamp.from(expiresAt))
+                .update();
+    }
+
+    public Optional<VerificationRow> verificationByHash(String tokenHash) {
+        return jdbc.sql("""
+                        select id, user_id, expires_at, used_at
+                        from email_verifications where token_hash = :h
+                        """)
+                .param("h", tokenHash)
+                .query((rs, i) -> new VerificationRow(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("user_id", UUID.class),
+                        rs.getTimestamp("expires_at").toInstant(),
+                        rs.getTimestamp("used_at") == null ? null : rs.getTimestamp("used_at").toInstant()))
+                .optional();
+    }
+
+    public void markVerificationUsed(UUID id) {
+        jdbc.sql("update email_verifications set used_at = now() where id = :id")
+                .param("id", id).update();
     }
 
     // ---- github oauth ----

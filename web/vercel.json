@@ -21,6 +21,11 @@
       "permanent": false
     },
     {
+      "source": "/verify-email",
+      "destination": "https://console.ternzer.com/verify-email",
+      "permanent": false
+    },
+    {
       "source": "/app",
       "destination": "https://console.ternzer.com/app",
       "permanent": false

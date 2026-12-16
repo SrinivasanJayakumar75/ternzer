@@ -64,6 +64,11 @@ public class ProductionChecks implements ApplicationRunner {
         if (!props.polar().configured()) {
             log.warn("BILLING: Polar is not fully configured; checkout or webhooks will return 503");
         }
+        if (props.signupEnabled()
+                && (env.getProperty("spring.mail.host", "") == null
+                || env.getProperty("spring.mail.host", "").isBlank())) {
+            log.warn("SIGNUP: DP_SIGNUP_ENABLED is true but SMTP is not configured; email/password signup will return 503");
+        }
         if (problems > 0) {
             log.error("production has {} insecure setting(s); fix them before inviting customers", problems);
         } else {

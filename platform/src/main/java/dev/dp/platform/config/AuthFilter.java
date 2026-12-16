@@ -42,6 +42,7 @@ public class AuthFilter extends OncePerRequestFilter {
         if (path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/signup")) return true;
         if (path.equals("/api/v1/auth/logout")) return true;
         if (path.equals("/api/v1/auth/forgot-password") || path.equals("/api/v1/auth/reset-password")) return true;
+        if (path.equals("/api/v1/auth/verify-email")) return true;
         if (path.equals("/api/v1/auth/github/start") || path.equals("/api/v1/auth/github/callback")) return true;
         if (path.equals("/api/v1/auth/google/start") || path.equals("/api/v1/auth/google/callback")) return true;
         if (path.equals("/api/v1/public/config")) return true;
@@ -59,6 +60,11 @@ public class AuthFilter extends OncePerRequestFilter {
         }
 
         AuthPrincipal p = principal.get();
+        String path = request.getRequestURI();
+        if (!auth.emailVerified(p) && !unverifiedAllowed(path)) {
+            fail(response, 403, "email verification required");
+            return;
+        }
         String teamHeader = request.getHeader("X-Team-Id");
         if (teamHeader != null && !teamHeader.isBlank()) {
             try {
@@ -79,6 +85,13 @@ public class AuthFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private static boolean unverifiedAllowed(String path) {
+        return path.equals("/api/v1/auth/me")
+                || path.equals("/api/v1/auth/resend-verification")
+                || path.equals("/api/v1/auth/logout")
+                || path.equals("/api/v1/auth/verify-email");
     }
 
     private Optional<AuthPrincipal> resolve(HttpServletRequest request) {

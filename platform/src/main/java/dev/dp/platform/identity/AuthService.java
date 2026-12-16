@@ -104,6 +104,8 @@ public class AuthService {
             projects.createEnvironment(project.id(), "production", "PRODUCTION");
         }
         repo.upsertGithubAccount(user.id(), githubId, login, accessToken, scopes, avatarUrl);
+        repo.markEmailVerified(user.id());
+        user = repo.findUser(user.id()).orElse(user);
         Membership m = repo.defaultMembership(user.id())
                 .orElseThrow(() -> ApiException.conflict("account has no team"));
         String token = startSession(user.id(), userAgent);
@@ -150,6 +152,8 @@ public class AuthService {
         }
         String accountEmail = emailVerified && normalizedEmail.contains("@") ? normalizedEmail : user.email();
         repo.upsertGoogleAccount(user.id(), subject.trim(), accountEmail, name, avatarUrl);
+        if (emailVerified) repo.markEmailVerified(user.id());
+        user = repo.findUser(user.id()).orElse(user);
         Membership m = repo.defaultMembership(user.id())
                 .orElseThrow(() -> ApiException.conflict("account has no team"));
         String token = startSession(user.id(), userAgent);
@@ -203,6 +207,7 @@ public class AuthService {
             throw ApiException.badRequest("reset link is invalid or has expired");
         }
         repo.updatePassword(row.userId(), Passwords.hash(password));
+        repo.markEmailVerified(row.userId());
         repo.markResetUsed(row.id());
         repo.deleteResetsForUser(row.userId());
         repo.deleteSessionsForUser(row.userId());
@@ -267,6 +272,40 @@ public class AuthService {
             repo.findTeam(m.teamId()).ifPresent(t -> teams.add(new TeamRef(t, m.role())));
         }
         return new Me(user, teams, principal.teamId());
+    }
+
+    public boolean emailVerified(AuthPrincipal principal) {
+        if (principal == null) return false;
+        if (principal.system()) return true;
+        if (principal.userId() == null) return false;
+        return repo.findUser(principal.userId()).map(u -> u.emailVerifiedAt() != null).orElse(false);
+    }
+
+    /** Issues a fresh verification token. Caller emails the returned raw value. */
+    @Transactional
+    public String createEmailVerification(User user) {
+        repo.deleteVerificationsForUser(user.id());
+        String raw = Passwords.randomToken("ev_");
+        repo.createEmailVerification(user.id(), user.email(), Passwords.sha256(raw),
+                Instant.now().plus(Duration.ofHours(24)));
+        return raw;
+    }
+
+    @Transactional
+    public User verifyEmail(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw ApiException.badRequest("verification token is required");
+        }
+        AuthRepo.VerificationRow row = repo.verificationByHash(Passwords.sha256(rawToken))
+                .orElseThrow(() -> ApiException.badRequest("verification link is invalid or has expired"));
+        if (row.usedAt() != null || row.expiresAt().isBefore(Instant.now())) {
+            throw ApiException.badRequest("verification link is invalid or has expired");
+        }
+        repo.markEmailVerified(row.userId());
+        repo.markVerificationUsed(row.id());
+        repo.deleteVerificationsForUser(row.userId());
+        return repo.findUser(row.userId())
+                .orElseThrow(() -> ApiException.notFound("user"));
     }
 
     public boolean isSuspended(UUID teamId) {
@@ -369,6 +408,7 @@ public class AuthService {
     public boolean ensureDemoUser() {
         if (repo.countUsers() > 0) return false;
         User user = repo.createUser(DEMO_EMAIL, "Demo User", Passwords.hash(DEMO_PASSWORD));
+        repo.markEmailVerified(user.id());
         repo.addMembership(user.id(), ProjectRepo.DEFAULT_TEAM, "OWNER");
         return true;
     }
@@ -384,6 +424,7 @@ public class AuthService {
             throw new IllegalStateException("DP_BOOTSTRAP_PASSWORD must be at least 12 characters");
         }
         User user = repo.createUser(email.trim().toLowerCase(), "Owner", Passwords.hash(password));
+        repo.markEmailVerified(user.id());
         Team team = repo.createTeam("Ternzer");
         repo.addMembership(user.id(), team.id(), "OWNER");
         var project = projects.create(team.id(), "my-app", "my-app-" + UUID.randomUUID().toString().substring(0, 6));

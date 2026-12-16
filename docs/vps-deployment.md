@@ -158,8 +158,10 @@ are not created.
 
 ### SMTP
 
-Configure `DP_SMTP_*` and `DP_MAIL_FROM` to enable password-reset email. Without SMTP,
-self-service password reset stays disabled.
+Configure `DP_SMTP_*` and `DP_MAIL_FROM` to enable signup verification email and
+password-reset email. Without SMTP, email/password signup returns 503, self-service
+password reset stays disabled, and email alerts are event-only. Google/GitHub accounts are
+verified by the provider and do not require the email link.
 
 ### Polar billing
 

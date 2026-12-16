@@ -30,8 +30,13 @@ export default function Register() {
     setError('');
     setBusy(true);
     try {
-      signIn(await api.signup(name, email, password, teamName));
-      navigate(paidPlan ? `/billing?interval=${interval}` : '/app');
+      const result = await api.signup(name, email, password, teamName);
+      signIn(result);
+      if (!result.user.emailVerifiedAt) {
+        navigate('/verify-email');
+      } else {
+        navigate(paidPlan ? `/billing?interval=${interval}` : '/app');
+      }
     } catch (err) {
       setError(errMsg(err));
     } finally {

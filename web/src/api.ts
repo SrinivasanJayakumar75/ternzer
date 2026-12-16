@@ -1,6 +1,10 @@
 export type Team = { id: string; name: string; plan: string; createdAt: string };
 export type TeamRef = { team: Team; role: string };
-export type Me = { user: { id: string; email: string; name: string }; teams: TeamRef[]; activeTeamId: string };
+export type Me = {
+  user: { id: string; email: string; name: string; emailVerifiedAt?: string | null };
+  teams: TeamRef[];
+  activeTeamId: string;
+};
 export type Project = { id: string; teamId: string; name: string; slug: string; createdAt: string };
 export type Environment = { id: string; projectId: string; name: string; kind: string };
 export type Service = {
@@ -197,6 +201,7 @@ export type PublicConfig = {
   signupEnabled: boolean;
   billingConfigured: boolean;
   passwordResetEnabled: boolean;
+  emailVerificationRequired?: boolean;
   githubEnabled: boolean;
   googleEnabled: boolean;
 };
@@ -271,6 +276,10 @@ export const api = {
     req<{ ok: boolean }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) =>
     req<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  verifyEmail: (token: string) =>
+    req<{ ok: boolean }>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: () =>
+    req<{ ok: boolean; alreadyVerified?: boolean }>('/auth/resend-verification', { method: 'POST' }),
   logout: () => req<void>('/auth/logout', { method: 'POST' }),
 
   githubStatus: () => req<GithubStatus>('/github/status'),

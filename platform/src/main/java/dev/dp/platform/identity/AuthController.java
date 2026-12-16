@@ -40,6 +40,9 @@ public class AuthController {
     public record ResetPassword(String token, String password) {
     }
 
+    public record VerifyEmail(String token) {
+    }
+
     private final AuthService auth;
     private final DpProperties props;
     private final AuthRateLimiter limiter;
@@ -57,14 +60,51 @@ public class AuthController {
         if (!props.signupEnabled()) {
             throw new ApiException(403, "account creation is currently invite-only");
         }
+        if (!mail.configured()) {
+            throw new ApiException(503, "email delivery is not configured; signup is unavailable");
+        }
         String ip = clientIp(request);
         limiter.check("signup:" + ip);
         AuthService.AuthResult result = auth.signup(body.name(), body.email(), body.password(),
                 body.teamName(), request.getHeader("User-Agent"));
         limiter.record("signup:" + ip);
+        sendVerification(result.user());
         setSession(response, result.sessionToken());
-        return new AuthService.Me(result.user(),
-                List.of(new AuthService.TeamRef(result.team(), "OWNER")), result.team().id());
+        return auth.me(new AuthPrincipal(result.user().id(), result.user().email(),
+                result.team().id(), "OWNER", "session"));
+    }
+
+    private boolean sendVerification(User user) {
+        String token = auth.createEmailVerification(user);
+        String base = props.dashboardUrl().replaceAll("/+$", "");
+        return mail.sendVerification(user.email(), user.name(), base + "/verify-email?token=" + token);
+    }
+
+    @PostMapping("/verify-email")
+    public Map<String, Object> verifyEmail(@RequestBody VerifyEmail body) {
+        auth.verifyEmail(body.token());
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/resend-verification")
+    public Map<String, Object> resendVerification(HttpServletRequest request) {
+        if (!mail.configured()) {
+            throw new ApiException(503, "email delivery is not configured");
+        }
+        AuthPrincipal principal = principal();
+        User user = auth.me(principal).user();
+        if (user.emailVerifiedAt() != null) {
+            return Map.of("ok", true, "alreadyVerified", true);
+        }
+        String ip = clientIp(request);
+        limiter.check("verify-resend:" + user.id());
+        limiter.check("verify-resend-ip:" + ip);
+        limiter.record("verify-resend:" + user.id());
+        limiter.record("verify-resend-ip:" + ip);
+        if (!sendVerification(user)) {
+            throw new ApiException(502, "could not send verification email");
+        }
+        return Map.of("ok", true);
     }
 
     @PostMapping("/login")
