@@ -1,4 +1,4 @@
-# Ternzer — a self-hosted Railway
+# Ternzer — a self-hosted deployment platform
 
 Ternzer (formerly `dp`) is a multi-tenant deployment platform: sign up, create a project,
 connect a Git repo or a Docker image, and get a URL. Spring Boot control plane, React
