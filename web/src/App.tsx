@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { activeTeam, api, Me, setActiveTeam } from './api';
+import { applySeo } from './seo';
 import { AppShell } from './components/AppShell';
 import Landing from './pages/Landing';
 import Pricing from './pages/Pricing';
@@ -103,6 +104,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+function SeoManager() {
+  const location = useLocation();
+  useEffect(() => {
+    applySeo(location.pathname);
+  }, [location.pathname]);
+  return null;
+}
+
 function RequireAuth() {
   const { me, loading } = useAuth();
   const location = useLocation();
@@ -123,6 +132,7 @@ function RequireAuth() {
 export default function App() {
   return (
     <AuthProvider>
+      <SeoManager />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/pricing" element={<Pricing />} />

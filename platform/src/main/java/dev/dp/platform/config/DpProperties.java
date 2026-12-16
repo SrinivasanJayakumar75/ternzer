@@ -26,7 +26,6 @@ public record DpProperties(
         String dashboardUrl,
         String ingressIp,
         boolean cookieSecure,
-        boolean demoSeed,
         boolean signupEnabled,
         String bootstrapEmail,
         String bootstrapPassword,

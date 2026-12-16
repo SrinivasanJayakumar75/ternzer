@@ -1,0 +1,43 @@
+{
+  "siteUrl": "https://www.ternzer.com",
+  "siteName": "Ternzer",
+  "image": "/og-image.png",
+  "pages": {
+    "/": {
+      "title": "Ternzer — Self-hosted deployment platform for apps, databases, and workers",
+      "description": "Deploy Git repos, Docker images and databases with push-to-deploy, automatic HTTPS, custom domains, live logs, zero-downtime releases and rollbacks.",
+      "changefreq": "weekly",
+      "priority": "1.0"
+    },
+    "/pricing": {
+      "title": "Pricing — Flat-rate deployment platform | Ternzer",
+      "description": "Ternzer pricing: Free, Hobby and Pro plans with fixed monthly or yearly prices, hard CPU, RAM, project and domain limits, and no surprise metered bills.",
+      "changefreq": "weekly",
+      "priority": "0.9"
+    },
+    "/docs": {
+      "title": "Documentation — Deploy your first app | Ternzer",
+      "description": "Learn how to deploy Git repos, Docker images, databases and workers with Ternzer: projects, services, environment variables, domains, logs, rollbacks and API tokens.",
+      "changefreq": "weekly",
+      "priority": "0.8"
+    },
+    "/about": {
+      "title": "About Ternzer — Deploy anything, keep control",
+      "description": "Ternzer is a self-hosted deployment platform built for developers who want push-to-deploy simplicity with control over their infrastructure.",
+      "changefreq": "monthly",
+      "priority": "0.6"
+    },
+    "/privacy": {
+      "title": "Privacy Policy | Ternzer",
+      "description": "How Ternzer handles account, workspace and hosted service data.",
+      "changefreq": "yearly",
+      "priority": "0.2"
+    },
+    "/terms": {
+      "title": "Terms of Service | Ternzer",
+      "description": "Terms for using Ternzer workspaces, trials, subscriptions and hosted deployments.",
+      "changefreq": "yearly",
+      "priority": "0.2"
+    }
+  }
+}

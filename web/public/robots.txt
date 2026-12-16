@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /project/
+Disallow: /billing
+Disallow: /domains
+Disallow: /storage
+Disallow: /team/
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://www.ternzer.com/sitemap.xml

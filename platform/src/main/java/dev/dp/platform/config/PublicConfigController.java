@@ -23,7 +23,6 @@ public class PublicConfigController {
     @GetMapping("/config")
     public Map<String, Object> config() {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("demoEnabled", props.demoSeed());
         out.put("signupEnabled", props.signupEnabled());
         out.put("billingConfigured", props.polar().configured());
         out.put("passwordResetEnabled", mail.configured());

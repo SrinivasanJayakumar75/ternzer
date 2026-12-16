@@ -43,8 +43,8 @@ Errors are JSON: `{ "error": "message", "at": "timestamp" }`.
 | DELETE | `/auth/tokens/{id}` | | revoke |
 
 Public runtime flags (no session): `GET /api/v1/public/config` returns
-`{ demoEnabled, signupEnabled, billingConfigured, passwordResetEnabled, emailVerificationRequired, githubEnabled, googleEnabled }`.
-The auth pages use this to hide demo credentials, closed signup, and social-login buttons.
+`{ signupEnabled, billingConfigured, passwordResetEnabled, emailVerificationRequired, githubEnabled, googleEnabled }`.
+The auth pages use this to hide closed signup and social-login buttons.
 
 ## Google
 

@@ -134,7 +134,6 @@ Keep these production defaults:
 ```env
 DP_ENV=production
 DP_COOKIE_SECURE=true
-DP_DEMO_SEED=false
 DP_SIGNUP_ENABLED=false
 DP_TCP_BIND_IP=127.0.0.1
 DP_STARTUP_GRACE_SECONDS=120

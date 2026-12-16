@@ -57,10 +57,6 @@ public class ProductionChecks implements ApplicationRunner {
             log.error("SECURITY: DP_COOKIE_SECURE is false; session cookies can travel over HTTP");
             problems++;
         }
-        if (props.demoSeed()) {
-            log.error("SECURITY: DP_DEMO_SEED is enabled in production");
-            problems++;
-        }
         if (!props.traefikTls()) {
             log.error("SECURITY: DP_TRAEFIK_TLS is false; customer apps are routed over HTTP");
             problems++;

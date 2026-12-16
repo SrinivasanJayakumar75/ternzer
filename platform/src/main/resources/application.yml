@@ -74,7 +74,6 @@ dp:
   dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
   ingress-ip: ${DP_INGRESS_IP:}
   cookie-secure: ${DP_COOKIE_SECURE:false}
-  demo-seed: ${DP_DEMO_SEED:true}
   signup-enabled: ${DP_SIGNUP_ENABLED:true}
   bootstrap-email: ${DP_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${DP_BOOTSTRAP_PASSWORD:}

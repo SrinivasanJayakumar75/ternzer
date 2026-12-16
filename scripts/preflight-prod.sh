@@ -97,9 +97,6 @@ case "$dashboard" in
   *) error "DP_DASHBOARD_URL must use https:// in production" ;;
 esac
 
-if [ "$(get_env DP_DEMO_SEED)" = "true" ]; then
-  error "DP_DEMO_SEED must be false in production"
-fi
 if [ "$(get_env DP_COOKIE_SECURE)" != "true" ]; then
   error "DP_COOKIE_SECURE must be true in production"
 fi

@@ -102,14 +102,9 @@ docker compose up -d --build                     # postgres, traefik, api, worke
 | http://localhost:8090/actuator/health | API health |
 | http://localhost:8081 | Traefik dashboard |
 
-The first boot creates a demo account when no users exist:
-
-```
-demo@dp.dev / demo1234
-```
-
-It owns the pre-existing `default` team (with the `whoami`, `git-demo` and `cli-demo`
-services from earlier smoke tests). You can also create a fresh account — that provisions
+No demo account is seeded. To create the first owner on an empty database, set
+`DP_BOOTSTRAP_EMAIL` and a 16+ character `DP_BOOTSTRAP_PASSWORD` in `.env.local` before the
+first start (or configure SMTP and create an account through signup). Signing up provisions
 a new team and a `my-app` project.
 
 The dashboard talks to the API through the `web` container's nginx proxy (`/api` → `api:8080`),
@@ -160,8 +155,8 @@ openssl rand -base64 32   # DP_DB_PASSWORD
 ```
 
 Set `DP_CONSOLE_HOST`, `DP_APPS_DOMAIN`, `DP_INGRESS_IP`, `DP_ACME_EMAIL`, and
-`DP_DASHBOARD_URL=https://<console host>`. Keep `DP_COOKIE_SECURE=true` and
-`DP_DEMO_SEED=false`. Configure SMTP if customers should reset passwords themselves.
+`DP_DASHBOARD_URL=https://<console host>`. Keep `DP_COOKIE_SECURE=true`. Configure SMTP if
+customers should reset passwords themselves.
 
 Back up `DP_SECRET_KEY` separately from the database: without it, encrypted service
 environment variables cannot be recovered. Do not rotate it without re-saving existing
@@ -386,9 +381,8 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_WORKER_ENABLED` | `true` | `false` on API-only instances |
 | `DP_ENV` | `development` | Set to `production` for startup security checks |
 | `DP_COOKIE_SECURE` | `false` | Set `true` when the dashboard is HTTPS |
-| `DP_DEMO_SEED` | `true` | Seeds `demo@dp.dev` on an empty local DB; turn off in production |
 | `DP_SIGNUP_ENABLED` | `true` | `false` makes account creation invite-only |
-| `DP_BOOTSTRAP_EMAIL` / `DP_BOOTSTRAP_PASSWORD` | — | One-time first owner when signup + demo seed are off |
+| `DP_BOOTSTRAP_EMAIL` / `DP_BOOTSTRAP_PASSWORD` | — | One-time first owner created once on an empty database |
 | `DP_SECRET_KEY` | — | Encrypts service env vars with AES-256-GCM at rest |
 | `DP_AUTH_MAX_ATTEMPTS` / `DP_AUTH_WINDOW_MINUTES` | `10` / `15` | Login/signup/reset brute-force window |
 | `DP_GITHUB_CLIENT_ID` / `DP_GITHUB_CLIENT_SECRET` | — | Enables GitHub login and the repository picker |

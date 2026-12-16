@@ -227,7 +227,6 @@ export type AdminTeam = {
   createdAt: string;
 };
 export type PublicConfig = {
-  demoEnabled: boolean;
   signupEnabled: boolean;
   billingConfigured: boolean;
   passwordResetEnabled: boolean;

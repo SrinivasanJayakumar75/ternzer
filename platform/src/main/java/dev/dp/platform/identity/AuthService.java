@@ -20,8 +20,6 @@ import java.util.UUID;
 public class AuthService {
 
     public static final String SESSION_COOKIE = "dp_session";
-    public static final String DEMO_EMAIL = "demo@dp.dev";
-    public static final String DEMO_PASSWORD = "demo1234";
     private static final Duration SESSION_TTL = Duration.ofDays(30);
 
     public record AuthResult(User user, Team team, String sessionToken) {
@@ -414,14 +412,6 @@ public class AuthService {
                 limits.serviceMemoryLimitMb(),
                 limits.domainLimit(),
                 resolved.custom() == null ? null : resolved.custom().view());
-    }
-
-    public boolean ensureDemoUser() {
-        if (repo.countUsers() > 0) return false;
-        User user = repo.createUser(DEMO_EMAIL, "Demo User", Passwords.hash(DEMO_PASSWORD));
-        repo.markEmailVerified(user.id());
-        repo.addMembership(user.id(), ProjectRepo.DEFAULT_TEAM, "OWNER");
-        return true;
     }
 
     /** Creates the first owner account on a production install with signup disabled. */
