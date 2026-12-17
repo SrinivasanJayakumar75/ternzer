@@ -67,9 +67,19 @@ export default function Register() {
                 {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} monthly or yearly after the trial.
               </div>
             )}
+            {config && !config.passwordResetEnabled && (
+              <div className="alert" style={{ marginBottom: 14 }}>
+                Email signup is temporarily unavailable because outgoing email is not configured. Use
+                Google or GitHub below to create an account, or contact{' '}
+                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+              </div>
+            )}
             {error && <div className="alert alert-error">{error}</div>}
 
-            <form onSubmit={submit}>
+            <form
+              onSubmit={submit}
+              style={{ display: config && !config.passwordResetEnabled ? 'none' : undefined }}
+            >
               <div className="field">
                 <label htmlFor="name">Your name</label>
                 <input

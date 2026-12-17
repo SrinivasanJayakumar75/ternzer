@@ -8,7 +8,7 @@ export default function Privacy() {
       eyebrow="Legal"
       title="Privacy Policy"
       intro="This policy explains what information Ternzer collects, why we collect it, and the choices you have. It applies to the Ternzer website, dashboard, API, and hosted deployment platform."
-      updated="8 December 2026"
+      updated="17 December 2026"
       sections={[
         {
           id: 'overview',
@@ -16,15 +16,15 @@ export default function Privacy() {
           body: (
             <>
               <p>
-                Ternzer is a self-hosted deployment platform. In most deployments, the organisation
-                running Ternzer controls the server, database, and application data. That organisation
-                is the data controller for the content it deploys, and Ternzer acts as the software
-                provider.
+                Ternzer is a hosted deployment platform operated by Ternzer. We process account,
+                workspace, billing, and usage data to provide the service. You control the code,
+                data, and content you deploy; we process that content on your instructions to build,
+                host, and run your services.
               </p>
               <p>
-                This policy describes the data processed by the Ternzer software and, where
-                applicable, by the hosted service operated by us. If your organisation runs its own
-                Ternzer instance, its own privacy policy may also apply.
+                This policy explains what information we collect, why we collect it, and the choices
+                you have when you use the Ternzer website, dashboard, API, CLI, and deployment
+                platform.
               </p>
             </>
           ),
@@ -155,8 +155,8 @@ export default function Privacy() {
                 </li>
               </ul>
               <p>
-                Self-hosted operators may configure their own integrations. Those operators are
-                responsible for the third parties they enable.
+                We require service providers to process data only for the purposes described in this
+                policy and to protect it with appropriate safeguards.
               </p>
             </>
           ),
@@ -213,9 +213,8 @@ export default function Privacy() {
                 may also withdraw consent where processing is based on consent.
               </p>
               <p>
-                To make a request, contact <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. We
-                may need to verify your identity. If your organisation operates the Ternzer instance,
-                please contact that organisation first, because it controls the workspace data.
+                To make a request, contact <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                We may need to verify your identity before completing the request.
               </p>
               <p>
                 You may also lodge a complaint with your local data protection authority.
@@ -248,7 +247,8 @@ export default function Privacy() {
               <p>
                 Your information may be processed in countries other than your own. Where required, we
                 use appropriate safeguards such as standard contractual clauses or equivalent
-                mechanisms. Self-hosted operators choose where their instance and backups reside.
+                mechanisms. We use infrastructure providers to host and back up the service, and data
+                may be processed in the regions where those providers operate.
               </p>
             </>
           ),
@@ -298,9 +298,10 @@ export default function Privacy() {
       ]}
       note={
         <>
-          <strong>A note for self-hosted operators.</strong> If you run Ternzer on your own
-          infrastructure, you are responsible for configuring retention, backups, access controls, and
-          any privacy notices required for your users.
+          <strong>A note about customer data.</strong> You are responsible for the lawfulness of the
+          applications and data you deploy, including any privacy notices, consents, and retention
+          obligations that apply to your users. Contact us at monotron@monotron.in for privacy
+          requests or questions. Ternzer is based in Chennai, Tamil Nadu, India.
         </>
       }
     />

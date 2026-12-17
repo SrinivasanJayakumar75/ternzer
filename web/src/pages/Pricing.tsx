@@ -38,7 +38,7 @@ const PRO_FEATURES = [
   'Zero-downtime releases and rollbacks',
   'Live logs, health checks, and metrics',
   'Team members, roles, and API tokens',
-  'Polar invoices and billing portal',
+  'Metrics, charts, and alert rules',
 ];
 
 const COMPARE = [
@@ -60,6 +60,7 @@ const INCLUDED = [
   'Background workers',
   'Postgres and MySQL presets',
   'Private services and internal DNS',
+  'Rootless BuildKit production builds',
   'Automatic SSL and custom domains',
   'Zero-downtime releases and rollbacks',
   'Build and runtime logs',
@@ -313,6 +314,17 @@ export default function Pricing() {
               <p>
                 Yes. The Free plan is always available with 3 projects, 5 services, 0.5 vCPU, 1 GB RAM,
                 and 1 custom domain.
+              </p>
+            </details>
+            <details>
+              <summary>How is my workspace isolated?</summary>
+              <p>
+                Projects, services, environment variables, domains, API tokens, and audit events are
+                scoped to your team and enforced by the API. Databases, workers, and private services
+                get no public route and use internal DNS. Production builds run in rootless BuildKit
+                on a separate build network. The shared single-host runtime still shares the host
+                Docker runtime; a separate runtime host is supported for stronger infrastructure
+                isolation.
               </p>
             </details>
           </div>

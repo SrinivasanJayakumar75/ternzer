@@ -8,7 +8,7 @@ export default function Terms() {
       eyebrow="Legal"
       title="Terms of Service"
       intro="These terms govern your use of Ternzer, including the website, dashboard, API, CLI, and deployment platform. By creating an account or using the service, you agree to them."
-      updated="8 December 2026"
+      updated="17 December 2026"
       sections={[
         {
           id: 'agreement',
@@ -21,9 +21,7 @@ export default function Terms() {
                 organisation, and “you” refers to both you and the organisation.
               </p>
               <p>
-                If you do not agree to these terms, do not create an account or use the service. If
-                you run a self-hosted Ternzer instance, your organisation&apos;s separate terms may also
-                apply.
+                If you do not agree to these terms, do not create an account or use the service.
               </p>
             </>
           ),
@@ -55,13 +53,14 @@ export default function Terms() {
             <>
               <p>
                 Ternzer offers a Free plan, paid Hobby and Pro plans, and custom arrangements for
-                dedicated capacity. New workspaces receive a one-time 7-day trial with up to 2
-                services. When the trial ends, services stop until a paid subscription is active.
+                higher limits and invoice billing. New workspaces receive a one-time 7-day trial with
+                up to 2 services. When the trial ends, services stop until a paid subscription is
+                active.
                 Subscriptions are charged immediately when started and renew monthly at the listed
                 price unless you cancel before renewal.
               </p>
               <ul>
-                <li>Prices are shown in INR and may be subject to applicable taxes.</li>
+                <li>Prices are displayed in INR by default and may be localized to your currency at checkout. Applicable taxes may apply.</li>
                 <li>Payments, invoices, taxes, and the customer portal are handled by Polar.</li>
                 <li>Plans renew automatically until cancelled.</li>
                 <li>Cancellation stops future renewals; access continues until the end of the paid period.</li>
@@ -115,8 +114,7 @@ export default function Terms() {
               </p>
               <p>
                 You are also responsible for configuring backups, access controls, environment
-                variables, and database security appropriate for your workload. Self-hosted operators
-                control the underlying infrastructure and data.
+                variables, and database security appropriate for your workload.
               </p>
             </>
           ),
@@ -150,8 +148,7 @@ export default function Terms() {
               </p>
               <p>
                 Support is provided on a reasonable-effort basis through the contact channels we
-                publish. Self-hosted deployments are supported as software; the operator is responsible
-                for the host, network, and backups.
+                publish.
               </p>
             </>
           ),
@@ -303,8 +300,8 @@ export default function Terms() {
                 <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
               </p>
               <p>
-                See also our <Link to="/privacy">Privacy Policy</Link> and{' '}
-                <Link to="/pricing">Pricing</Link>.
+                Ternzer is based in Chennai, Tamil Nadu, India. See also our{' '}
+                <Link to="/privacy">Privacy Policy</Link> and <Link to="/pricing">Pricing</Link>.
               </p>
             </>
           ),

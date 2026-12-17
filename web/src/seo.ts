@@ -68,7 +68,7 @@ function website() {
 
 function softwareApplication() {
   const description =
-    'Ternzer is a self-hosted deployment platform for Git apps, Docker images, databases and background workers with push-to-deploy, custom domains, HTTPS, logs, health checks and rollbacks.';
+    'Ternzer is a hosted deployment platform for Git apps, Docker images, databases and background workers with push-to-deploy, custom domains, HTTPS, logs, health checks and rollbacks.';
   return {
     '@type': 'SoftwareApplication',
     '@id': `${SITE_URL}/#software`,
@@ -155,6 +155,11 @@ function structuredData(path: string): Record<string, unknown>[] {
             'Every deployment is immutable and numbered. Ternzer health-checks the new container before switching traffic, and keeps previous releases ready to roll back.',
         },
         {
+          question: 'How is my workspace isolated?',
+          answer:
+            'Ternzer isolates workspaces at the application layer: projects, services, deployments, environment variables, domains, API tokens, and audit events are scoped to your team and enforced by the API. Databases, workers, and private services do not receive public routes and communicate over internal DNS. Production builds run in rootless BuildKit on a separate build network with CPU and memory limits. On the shared single-host runtime, customer containers still share the host Docker runtime; a separate runtime host is supported for deployments that require stronger infrastructure isolation.',
+        },
+        {
           question: 'Where can I read the privacy policy and terms?',
           answer: 'They are published separately at /privacy and /terms.',
         },
@@ -193,6 +198,11 @@ function structuredData(path: string): Record<string, unknown>[] {
           question: 'Is there a free plan?',
           answer:
             'Yes. The Free plan is always available with 3 projects, 5 services, 0.5 vCPU, 1 GB RAM, and 1 custom domain.',
+        },
+        {
+          question: 'How is my workspace isolated?',
+          answer:
+            'Projects, services, environment variables, domains, API tokens, and audit events are scoped to your team and enforced by the API. Databases, workers, and private services get no public route and use internal DNS. Production builds run in rootless BuildKit on a separate build network. The shared single-host runtime still shares the host Docker runtime; a separate runtime host is supported for stronger infrastructure isolation.',
         },
       ]),
     );

@@ -157,7 +157,7 @@ export function AppShell() {
 
         <div className="aws-global-right">
           <span className="aws-region">
-            <i /> Self-hosted
+            <i /> Hosted
           </span>
           <div className="aws-account">
             <span className="aws-avatar">{initials}</span>

@@ -1,8 +1,8 @@
 const CUSTOM_FEATURES = [
-  'Custom projects, services, and compute',
-  'Dedicated onboarding and support',
+  'Custom projects, services, domains, and compute caps',
+  'Higher workspace and per-service limits',
+  'Onboarding and support',
   'Invoice or annual billing',
-  'Security and compliance review',
 ];
 
 export function CustomPlanCard() {
@@ -16,8 +16,8 @@ export function CustomPlanCard() {
         Custom <span>/ scope</span>
       </div>
       <p>
-        Need dedicated capacity, higher limits, or an invoice? We will shape a plan around your
-        workload.
+        Need higher limits, annual invoicing, or a tailored contract? We will shape a plan around
+        your workload.
       </p>
       <ul className="mk-plan-list">
         {CUSTOM_FEATURES.map((feature) => (

@@ -24,7 +24,7 @@ const PRO_FEATURES = [
   'Zero-downtime releases and rollbacks',
   'Live logs, health checks, and metrics',
   'Team members, roles, and API tokens',
-  'Polar invoices and billing portal',
+  'Metrics, charts, and alert rules',
 ];
 
 export default function Landing() {
@@ -45,15 +45,15 @@ export default function Landing() {
           <div className="mk-hero-inner mk-hero-centered">
             <span className="mk-eyebrow mk-eyebrow-mono">
               <span className="mk-eyebrow-dot" />
-              Self-hosted deployment platform
+              Managed deployment platform
             </span>
             <h1>
               Deploy <em>anything.</em>
               <span>Keep it simple.</span>
             </h1>
             <p className="mk-hero-sub">
-              Ternzer is the self-hosted deploy platform for apps, databases, and background workers.
-              Push code, get a live URL, and keep the whole stack under your control.
+              Ternzer is the deployment platform for apps, databases, and background workers.
+              Push code, get a live URL, and manage the whole stack from one calm console.
             </p>
             <div className="mk-hero-actions">
               <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to={primaryTo}>
@@ -72,7 +72,7 @@ export default function Landing() {
             <div className="mk-hero-proof">
               <span>7 days free</span>
               <span>Cancel anytime</span>
-              <span>Your infrastructure</span>
+              <span>Private services</span>
             </div>
 
             <div className="mk-hero-board" aria-hidden="true">
@@ -141,8 +141,8 @@ export default function Landing() {
             <span className="mk-kicker">One calm control plane</span>
             <h2>Everything between commit and customer.</h2>
             <p>
-              The primitives you expect from a modern deploy platform — running on infrastructure
-              you actually control.
+              The primitives you expect from a modern deploy platform, without the cluster
+              babysitting or mystery YAML.
             </p>
           </div>
 
@@ -252,10 +252,11 @@ export default function Landing() {
                 <span className="mk-icon-tile mk-icon-tile-light">
                   <Icon name="users" size={19} />
                 </span>
-                <h3>Built for teams, not tickets.</h3>
+                <h3>Workspace isolation, built in.</h3>
                 <p>
-                  Separate projects by team, invite the people who ship, and automate the rest with
-                  scoped API tokens.
+                  Projects, services, environment variables, domains, API tokens, and audit events
+                  are scoped to your workspace and enforced by the API. Invite the people who ship
+                  with owner, admin, and member roles.
                 </p>
               </div>
               <div className="mk-team-panel">
@@ -267,7 +268,7 @@ export default function Landing() {
                 </div>
                 <div className="mk-team-meta">
                   <b>5 teammates</b>
-                  <span>Owners, admins, and developers</span>
+                  <span>Owners, admins, and members</span>
                 </div>
                 <div className="mk-team-token">
                   <span className="mk-token-dot" />
@@ -291,7 +292,8 @@ export default function Landing() {
                 <li>Every release is health-checked before traffic moves.</li>
                 <li>Automatic SSL, DNS verification, and domain routing.</li>
                 <li>Logs, rollbacks, env vars, and usage in one place.</li>
-                <li>Private services and workers never exposed to the internet.</li>
+                <li>Databases, workers, and private services get no public route.</li>
+                <li>Production builds run in rootless BuildKit on a separate build network.</li>
               </ul>
               <ConsoleLink className="mk-text-link" to={me ? '/app' : '/register'}>
                 {me ? 'Open your workspace' : 'Create your workspace'} <span>→</span>
@@ -395,7 +397,8 @@ export default function Landing() {
             <h2>Start with a trial. Then pick a plan.</h2>
             <p>
               New workspaces get 7 days and up to 2 services. After that, choose Hobby, Pro, or a
-              custom plan for dedicated capacity. Monthly and yearly billing are available.
+              custom plan with higher limits and invoice billing. Monthly and yearly billing are
+              available.
             </p>
           </div>
 
@@ -482,6 +485,19 @@ export default function Landing() {
               <p>
                 Every deployment is immutable and numbered. Ternzer health-checks the new container
                 before switching traffic, and keeps previous releases ready to roll back.
+              </p>
+            </details>
+            <details>
+              <summary>How is my workspace isolated?</summary>
+              <p>
+                Ternzer isolates workspaces at the application layer: projects, services,
+                deployments, environment variables, domains, API tokens, and audit events are scoped
+                to your team and enforced by the API. Databases, workers, and private services do not
+                receive public routes and communicate over internal DNS. Production builds run in
+                rootless BuildKit on a separate build network with CPU and memory limits. On the
+                shared single-host runtime, customer containers still share the host Docker runtime;
+                a separate runtime host is supported for deployments that require stronger
+                infrastructure isolation.
               </p>
             </details>
             <details>

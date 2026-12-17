@@ -98,7 +98,7 @@ export function MarketingFooter() {
             <span className="mk-brand-text">Ternzer</span>
           </Link>
           <p>Deploy anything. Keep control of everything.</p>
-          <span className="mk-footer-made">Self-hosted · Built for the long run</span>
+          <span className="mk-footer-made">Managed deploys · Built for the long run</span>
         </div>
 
         <div className="mk-footer-grid">
@@ -115,7 +115,6 @@ export function MarketingFooter() {
             <Link to="/about">About</Link>
             <a href="/#faq">FAQ</a>
             <a href="mailto:monotron@monotron.in">Contact</a>
-            <Link to="/#product">Security</Link>
           </div>
           <div className="mk-footer-col">
             <h4>Legal</h4>

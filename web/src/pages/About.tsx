@@ -20,16 +20,16 @@ const FACTS = [
   },
   {
     label: 'Focus',
-    value: 'Self-hosted deployment',
-    detail: 'Apps, databases, workers, and domains on infrastructure you control.',
+    value: 'Managed deployment',
+    detail: 'Apps, databases, workers, and domains in one calm workspace.',
   },
 ];
 
 const VALUES = [
   {
-    title: 'Control stays with you',
+    title: 'Private by design',
     body:
-      'Ternzer runs on your infrastructure. Your code, data, database volumes, and network stay under your control.',
+      'Workspaces are isolated at the application layer, with team-scoped projects, tokens, and audit events. Databases, workers, and private services get no public route.',
   },
   {
     title: 'Predictable by default',
@@ -59,9 +59,8 @@ export default function About() {
             <span>feel simple.</span>
           </h1>
           <p>
-            Ternzer is a self-hosted deployment platform for apps, databases, and background
-            workers. We started with one goal: make shipping software feel calm, predictable, and
-            yours.
+            Ternzer is a deployment platform for apps, databases, and background workers. We
+            started with one goal: make shipping software feel calm, predictable, and simple.
           </p>
           <div className="mk-page-hero-actions">
             <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to="/register?plan=hobby">
@@ -111,7 +110,7 @@ export default function About() {
             <div className="mk-cta-dots" />
             <div>
               <span className="mk-kicker mk-kicker-dark">Made in Chennai</span>
-              <h2>Your infrastructure. Your call.</h2>
+              <h2>Your next deploy. One push away.</h2>
               <p>Start with a project, connect a source, and ship your first release today.</p>
             </div>
             <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to="/register?plan=hobby">
