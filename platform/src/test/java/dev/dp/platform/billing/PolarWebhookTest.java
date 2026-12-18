@@ -53,10 +53,10 @@ class PolarWebhookTest {
         assertThat(BillingService.planForStatus("active")).isEqualTo("pro");
         assertThat(BillingService.planForStatus("trialing")).isEqualTo("pro");
         assertThat(BillingService.planForStatus("past_due")).isEqualTo("pro");
-        assertThat(BillingService.planForStatus("canceled")).isEqualTo("free");
-        assertThat(BillingService.planForStatus("revoked")).isEqualTo("free");
-        assertThat(BillingService.planForStatus("paused")).isEqualTo("free");
-        assertThat(BillingService.planForStatus(null)).isEqualTo("free");
+        assertThat(BillingService.planForStatus("canceled")).isEqualTo("expired");
+        assertThat(BillingService.planForStatus("revoked")).isEqualTo("expired");
+        assertThat(BillingService.planForStatus("paused")).isEqualTo("expired");
+        assertThat(BillingService.planForStatus(null)).isEqualTo("expired");
     }
 
     private static String header(String id, String timestamp, byte[] key) {

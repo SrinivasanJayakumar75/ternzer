@@ -42,7 +42,11 @@ export default function Projects() {
 
   const team = me?.teams.find((t) => t.team.id === teamId)?.team;
   const environmentCount = rows.reduce((total, row) => total + row.environments.length, 0);
-  const planName = team ? team.plan.charAt(0).toUpperCase() + team.plan.slice(1) : 'Free';
+  const planName = team
+    ? team.plan === 'expired'
+      ? 'No active plan'
+      : team.plan.charAt(0).toUpperCase() + team.plan.slice(1)
+    : 'No active plan';
   const query = filter.trim().toLowerCase();
   const filteredRows = rows.filter(({ project, environments }) => {
     if (!query) return true;
@@ -118,7 +122,7 @@ export default function Projects() {
         <div className="aws-summary-card">
           <span>Workspace</span>
           <b className="aws-summary-text">{team?.name ?? '—'}</b>
-          <em>{team?.plan === 'free' ? 'Free plan' : `${planName} plan`}</em>
+          <em>{team?.plan === 'expired' ? 'No active plan' : `${planName} plan`}</em>
         </div>
       </div>
 

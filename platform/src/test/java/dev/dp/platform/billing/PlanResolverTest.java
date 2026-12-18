@@ -52,7 +52,7 @@ class PlanResolverTest {
         PlanResolver.Resolved resolved = resolver.resolve(team);
 
         assertThat(resolved.isCustom()).isFalse();
-        assertThat(resolved.limits()).isEqualTo(PlanLimits.FREE);
+        assertThat(resolved.limits()).isEqualTo(PlanLimits.EXPIRED);
     }
 
     @Test

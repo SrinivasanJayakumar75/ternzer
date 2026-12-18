@@ -80,14 +80,6 @@ function softwareApplication() {
     offers: [
       {
         '@type': 'Offer',
-        name: 'Free',
-        price: '0',
-        priceCurrency: 'INR',
-        url: `${SITE_URL}/pricing`,
-        description: 'Free plan with 3 projects, 3 services, 1 GB monthly bandwidth and 1 custom domain.',
-      },
-      {
-        '@type': 'Offer',
         name: 'Hobby',
         price: '385',
         priceCurrency: 'INR',
@@ -157,7 +149,7 @@ function structuredData(path: string): Record<string, unknown>[] {
         {
           question: 'How does monthly bandwidth work?',
           answer:
-            'Hobby includes 7 GB and Pro includes 25 GB of outbound bandwidth each calendar month (UTC), resetting on the 1st. Free and trial workspaces include 1 GB. If a workspace reaches its cap, services pause until the next monthly reset or a plan upgrade. There are no metered overage charges.',
+            'Hobby includes 7 GB and Pro includes 25 GB of outbound bandwidth each calendar month (UTC), resetting on the 1st. Trial workspaces include 1 GB. If a workspace reaches its cap, services pause until the next monthly reset or a plan upgrade. There are no metered overage charges.',
         },
         {
           question: 'How is my workspace isolated?',
@@ -200,14 +192,9 @@ function structuredData(path: string): Record<string, unknown>[] {
             'Payments, taxes, and invoices are handled by Polar. Available payment methods depend on your region and are shown during checkout.',
         },
         {
-          question: 'Is there a free plan?',
-          answer:
-            'Yes. The Free plan is always available with 3 projects, 3 services, 1 GB monthly bandwidth, and 1 custom domain.',
-        },
-        {
           question: 'How does monthly bandwidth work?',
           answer:
-            'Free and trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of outbound bandwidth per calendar month (UTC). Allowances reset on the 1st. When a workspace reaches its cap, services pause until the reset or a plan upgrade.',
+            'Trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of outbound bandwidth per calendar month (UTC). Allowances reset on the 1st. When a workspace reaches its cap, services pause until the reset or a plan upgrade.',
         },
         {
           question: 'How is my workspace isolated?',

@@ -345,7 +345,7 @@ public class BillingService {
     }
 
     public static String planForStatus(String status) {
-        return status != null && ENTITLED.contains(status) ? "pro" : "free";
+        return status != null && ENTITLED.contains(status) ? "pro" : "expired";
     }
 
     private static boolean entitled(String status) {

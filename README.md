@@ -29,7 +29,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | Teams, memberships (`OWNER` / `ADMIN` / `MEMBER`), team switcher | ✅ |
 | Per-team API tokens, revocation, last-used tracking | ✅ |
 | Multi-tenant isolation: every resource is scoped by team | ✅ |
-| Fixed plan caps by projects, services, monthly bandwidth and domains (Free, Hobby, Pro) | ✅ |
+| Fixed plan caps by projects, services, monthly bandwidth and domains (Trial, Hobby, Pro) | ✅ |
 | Polar billing: Hobby ?385/month and Pro ?1,795/month, app-managed 7-day trial | ? |
 | Modern light landing page with product preview, pricing, FAQ and trial CTA | ✅ |
 | React dashboard: projects, services, deployments, variables, domains, logs | ✅ |
@@ -426,7 +426,6 @@ The launch pricing is deliberately flat so a single VPS cannot be oversold by on
 
 | Plan | Price | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|---|
-| Free | ₹0 | 3 | 3 | 1 GB | 1 |
 | Free trial | ₹0 for 7 days | 1 | 3 | 1 GB | 1 |
 | Hobby | ₹385/month or ₹4,620/year | 10 | 7 | 7 GB | 3 |
 | Pro | ₹1,795/month or ₹21,540/year | 100 | 30 | 25 GB | 20 |
@@ -460,11 +459,15 @@ Manual setup is the same: create two recurring monthly products, add a webhook f
 The backend creates checkout sessions with `external_customer_id = team id`, copies
 `team_id` and the chosen `plan` into subscription metadata, and verifies Standard Webhooks
 signatures. A verified `subscription.active`/`trialing` event flips `teams.plan` to `hobby`
-or `pro`; `revoked` returns the team to `free`. Webhook ids are stored for idempotency.
-Plan changes and cancellation use the Polar customer portal.
+or `pro`; `revoked` moves the team to the internal `expired` state (`suspended_at` set,
+services stopped). Webhook ids are stored for idempotency. Plan changes and cancellation use
+the Polar customer portal.
 
-Billing is optional: when the Polar variables are unset, the landing page and free plan
-still work and the Billing page explains that the instance is not configured.
+There is no Free plan. Trial expiry, revocation and past-due suspension move workspaces to
+`teams.plan = 'expired'`; data is preserved and subscribing resumes deployments.
+
+Billing is optional: when the Polar variables are unset, the landing page and pricing still
+work and the Billing page explains that the instance is not configured.
 
 ### Custom plans (invoice customers)
 
@@ -507,8 +510,9 @@ scripts/custom-plan.sh set <team-id> '{
   For example, `107374182400` = 100 GiB and `26843545600` = 25 GiB.
 - `status` is optional: `active` (default), `past_due`, or `canceled`.
 - `scripts/custom-plan.sh suspend <team-id>` stops the workspace while keeping its plan;
-  `resume <team-id>` restarts it. `remove <team-id>` deletes the custom plan and returns the
-  workspace to Free. Lowering limits does not resize existing services; creating a service
+  `resume <team-id>` restarts it. `remove <team-id>` deletes the custom plan, stops services,
+  and leaves the workspace in the internal `expired` state until it subscribes. Lowering
+  limits does not resize existing services; creating a service
   beyond the service or project cap is rejected.
 
 The customer's Billing page shows the custom plan price, billing interval, contract dates,

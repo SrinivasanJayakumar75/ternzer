@@ -223,11 +223,11 @@ public class AuthRepo {
     // ---- teams + memberships ----
 
     public Team createTeam(String name) {
-        return jdbc.sql("insert into teams (id, name, plan) values (:id, :n, 'free') returning *")
+        return jdbc.sql("insert into teams (id, name, plan) values (:id, :n, 'expired') returning *")
                 .param("id", UUID.randomUUID()).param("n", name).query(TEAM).single();
     }
 
-    /** New self-service workspaces get the seven-day, two-service trial. */
+    /** New self-service workspaces get the seven-day trial with up to three services. */
     public Team createTrialTeam(String name) {
         return jdbc.sql("""
                         insert into teams (id, name, plan, trial_started_at, trial_ends_at, trial_used)
@@ -252,7 +252,7 @@ public class AuthRepo {
     public void suspendTeam(UUID id) {
         jdbc.sql("""
                         update teams
-                        set plan = 'free', suspended_at = coalesce(suspended_at, now())
+                        set plan = 'expired', suspended_at = coalesce(suspended_at, now())
                         where id = :id
                         """)
                 .param("id", id).update();

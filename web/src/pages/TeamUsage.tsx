@@ -92,7 +92,7 @@ export default function TeamUsage() {
         <div>
           <h1 className="page-title">Usage</h1>
           <div className="page-sub">
-            {team?.name} / {usage?.planName ?? 'Free'} plan
+            {team?.name} / {usage?.planName ?? 'No active plan'}
           </div>
         </div>
         <div className="page-actions">
@@ -226,13 +226,13 @@ export default function TeamUsage() {
             </Link>{' '}
             for price and invoice details.
           </>
-        ) : usage?.plan === 'free' ? (
+        ) : usage?.plan === 'expired' || usage?.plan === 'free' ? (
           <>
-            Hobby includes 10 projects, 7 services, and 7 GB monthly bandwidth.{' '}
+            Your workspace has no active plan, so services are paused.{' '}
             <Link to="/billing" style={{ color: 'var(--accent)' }}>
-              Start a 7-day free trial
+              Choose Hobby or Pro
             </Link>{' '}
-            from {priceLabel('hobby')}/month.
+            to resume deploying from {priceLabel('hobby')}/month.
           </>
         ) : (
           <>

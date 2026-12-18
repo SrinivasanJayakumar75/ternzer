@@ -105,9 +105,10 @@ public class CustomPlanService {
     public void remove(UUID teamId, String actor) {
         require(teamId);
         repo.delete(teamId);
-        authRepo.updatePlan(teamId, "free");
+        // There is no public Free plan: removal leaves an expired workspace with services stopped.
+        trials.suspendTeam(teamId);
         audit.record("team", teamId, actor == null || actor.isBlank() ? "admin" : actor,
-                "team.custom_plan.removed", Map.of("fallbackPlan", "free"));
+                "team.custom_plan.removed", Map.of("fallbackPlan", "expired"));
     }
 
     private CustomPlan require(UUID teamId) {

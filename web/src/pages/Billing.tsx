@@ -176,7 +176,8 @@ export default function Billing() {
   const isTrial = !isCustom && billing?.plan === 'trial';
   const suspended = !!billing?.suspended;
   const blocked = !!billing?.bandwidthBlocked;
-  const planName = custom?.name ?? billing?.planName ?? current?.name ?? 'Free';
+  const planName = custom?.name ?? billing?.planName ?? current?.name ?? 'No active plan';
+  const expired = !isCustom && !isPaid && !isTrial && !suspended && !blocked;
   const trialEnd = when(billing?.accountTrialEndsAt);
   const periodEnd = when(billing?.currentPeriodEnd);
   const trialDays = billing?.trialDays ?? 7;
@@ -266,7 +267,7 @@ export default function Billing() {
               : suspended
               ? isCustom
                 ? 'This custom workspace is suspended. Contact billing to restore access and restart your services.'
-                : 'Your free trial has ended. Subscribe to restart your services and keep deploying.'
+                : 'Your trial has ended. Subscribe to restart your services and keep deploying.'
               : isCustom
                 ? custom!.status === 'past_due'
                   ? 'Your custom plan invoice is past due. Contact billing to settle it; access continues until the workspace is suspended.'
@@ -277,7 +278,7 @@ export default function Billing() {
                   ? `Your 7-day trial is active with up to 3 services and 1 GB monthly bandwidth. It ends ${trialEnd ?? 'soon'}. Subscribe before then to keep your services online.`
                   : isPaid
                     ? `Your workspace is ${statusLabel(billing?.status ?? '').toLowerCase()}. Limits are enforced automatically across every project and service.`
-                    : 'You are on the free plan. Subscribe to raise project, service, bandwidth, and domain limits.'}
+                    : 'Your workspace has no active plan. Choose Hobby or Pro to resume deploying; your existing projects and data are preserved.'}
           </p>
 
           <div className="billing-hero-price">
@@ -290,18 +291,18 @@ export default function Billing() {
                     ? 'Suspended'
                     : isTrial
                       ? 'Free trial'
-                      : money(0, currency)}
+                      : 'Choose a plan'}
             </b>
             <span>
               {isCustom
                 ? intervalSuffix(billingInterval)
                 : isPaid
                   ? intervalSuffix(billingInterval)
-                  : suspended
-                    ? 'subscribe to continue'
+                  : suspended || expired
+                    ? 'choose a plan to deploy'
                     : isTrial
                       ? '7 days'
-                      : 'forever'}
+                      : 'choose a plan'}
             </span>
           </div>
 

@@ -52,10 +52,10 @@ export default function Terms() {
           body: (
             <>
               <p>
-                Ternzer offers a Free plan, paid Hobby and Pro plans, and custom arrangements for
-                higher limits and invoice billing. New workspaces receive a one-time 7-day trial with
-                up to 3 services and 1 GB of monthly bandwidth. When the trial ends, services stop
-                until a paid subscription is active.
+                Ternzer offers a one-time 7-day free trial, paid Hobby and Pro plans, and custom
+                arrangements for higher limits and invoice billing. New workspaces receive the trial
+                with up to 3 services and 1 GB of monthly bandwidth. When the trial ends, services
+                stop until a paid subscription is active.
                 Subscriptions are charged immediately when started and renew monthly at the listed
                 price unless you cancel before renewal.
               </p>
@@ -64,7 +64,7 @@ export default function Terms() {
                 <li>Payments, invoices, taxes, and the customer portal are handled by Polar.</li>
                 <li>Plans renew automatically until cancelled.</li>
                 <li>Cancellation stops future renewals; access continues until the end of the paid period.</li>
-                <li>Failed payments may result in suspension or a downgrade to the Free plan.</li>
+                <li>Failed payments may result in suspension or expiration of access to services.</li>
                 <li>Plan limits are hard caps; exceeding a project or service cap blocks the action rather than creating metered overages.</li>
                 <li>Monthly bandwidth allowances reset on the 1st of each calendar month (UTC). Reaching the cap pauses services until the reset or a plan upgrade; no overage charges apply.</li>
               </ul>

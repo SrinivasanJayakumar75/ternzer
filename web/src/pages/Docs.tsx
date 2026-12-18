@@ -22,11 +22,12 @@ const SECTIONS = [
           bandwidth, and custom domains.
         </p>
         <ul>
-          <li>Free: 3 projects, 3 services, 1 GB bandwidth/month, 1 domain.</li>
+          <li>7-day trial: 1 project, 3 services, 1 GB bandwidth/month, 1 domain.</li>
           <li>Hobby: 10 projects, 7 services, 7 GB bandwidth/month, 3 domains.</li>
           <li>Pro: 100 projects, 30 services, 25 GB bandwidth/month, 20 domains.</li>
         </ul>
         <p>
+          When the trial ends, services pause until you subscribe to Hobby, Pro, or a custom plan.
           Bandwidth resets on the 1st of each month (UTC). If a workspace reaches its monthly
           bandwidth cap, services pause until the reset or a plan upgrade. CPU and memory are
           platform runtime controls, not billing-plan limits.

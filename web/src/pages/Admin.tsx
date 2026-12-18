@@ -203,16 +203,21 @@ export default function Admin() {
 
   async function remove() {
     if (!selected) return;
-    if (!window.confirm(`Remove the custom plan for ${selected.name}? The workspace returns to Free.`)) return;
+    if (
+      !window.confirm(
+        `Remove the custom plan for ${selected.name}? Services will stop and the workspace will have no active plan until it subscribes.`,
+      )
+    )
+      return;
     setBusy('remove');
     setError('');
     setNotice('');
     try {
       await api.adminRemoveCustomPlan(selected.id);
       setHasCustom(false);
-      setSelected((current) => (current ? { ...current, plan: 'free', customPlanName: null } : current));
+      setSelected((current) => (current ? { ...current, plan: 'expired', customPlanName: null } : current));
       setForm(DEFAULT_FORM);
-      setNotice('Custom plan removed; workspace is on Free.');
+      setNotice('Custom plan removed; services stopped and workspace has no active plan.');
       await loadTeams(search);
     } catch (err) {
       setError(errMsg(err));

@@ -3,9 +3,10 @@ package dev.dp.platform.billing;
 import java.util.List;
 
 /**
- * Plan catalogue for the hosted platform. Plans differ by projects, services,
- * monthly outbound bandwidth and custom domains. CPU/RAM are platform runtime
- * safety controls, not plan entitlements.
+ * Plan catalogue for the hosted platform. Paid/trial plans differ by projects,
+ * services, monthly outbound bandwidth and custom domains. CPU/RAM are platform
+ * runtime safety controls, not plan entitlements. There is no public Free plan;
+ * EXPIRED is an internal suspended state with zero allowances.
  */
 public final class PlanLimits {
 
@@ -37,9 +38,10 @@ public final class PlanLimits {
         }
     }
 
-    public static final Limits FREE = new Limits(
-            "free", "Free", 0L, 0L, 0L, 0L,
-            3, 3, 1L * BYTES_PER_GB, 1);
+    /** Internal non-public state for expired trials, canceled subscriptions, and removed custom plans. */
+    public static final Limits EXPIRED = new Limits(
+            "expired", "No active plan", 0L, 0L, 0L, 0L,
+            0, 0, 0L, 0);
 
     public static final Limits TRIAL = new Limits(
             "trial", "Free trial", 0L, 0L, 0L, 0L,
@@ -53,7 +55,7 @@ public final class PlanLimits {
             "pro", "Pro", 179_500L, 1_899L, 2_154_000L, 22_788L,
             100, 30, 25L * BYTES_PER_GB, 20);
 
-    private static final List<Limits> ALL = List.of(FREE, TRIAL, HOBBY, PRO);
+    private static final List<Limits> ALL = List.of(HOBBY, PRO);
     private static final List<Limits> PAID = List.of(HOBBY, PRO);
 
     private PlanLimits() {
@@ -68,7 +70,9 @@ public final class PlanLimits {
     }
 
     public static Limits forPlan(String plan) {
-        if (plan == null || plan.isBlank() || "free".equalsIgnoreCase(plan)) return FREE;
+        if (plan == null || plan.isBlank() || "free".equalsIgnoreCase(plan) || "expired".equalsIgnoreCase(plan)) {
+            return EXPIRED;
+        }
         if ("trial".equalsIgnoreCase(plan)) return TRIAL;
         if ("hobby".equalsIgnoreCase(plan)) return HOBBY;
         return PRO;

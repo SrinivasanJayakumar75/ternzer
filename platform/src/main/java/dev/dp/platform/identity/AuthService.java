@@ -325,6 +325,9 @@ public class AuthService {
         if (team.bandwidthBlockedAt() != null) {
             throw new ApiException(402, "Monthly bandwidth limit reached. Upgrade your plan or wait for the monthly reset.");
         }
+        if ("expired".equalsIgnoreCase(team.plan()) || "free".equalsIgnoreCase(team.plan())) {
+            throw new ApiException(402, "Your workspace has no active plan. Subscribe to continue deploying.");
+        }
         if (team.suspendedAt() != null) {
             if ("custom".equalsIgnoreCase(team.plan())) {
                 throw new ApiException(402, "Your custom plan workspace is suspended. Contact billing to restore access.");

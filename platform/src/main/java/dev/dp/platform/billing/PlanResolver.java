@@ -27,8 +27,8 @@ public class PlanResolver {
             if (plan.isPresent()) {
                 return new Resolved(toLimits(plan.get()), plan.get());
             }
-            // A missing row must not silently grant Pro limits.
-            return new Resolved(PlanLimits.FREE, null);
+            // A missing row must not silently grant Pro or Expired allowances.
+            return new Resolved(PlanLimits.EXPIRED, null);
         }
         return new Resolved(PlanLimits.forPlan(team.plan()), null);
     }

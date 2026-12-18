@@ -94,8 +94,10 @@ export function AppShell() {
   const planLabel = team
     ? team.plan === 'trial'
       ? 'Free trial'
-      : team.plan.charAt(0).toUpperCase() + team.plan.slice(1)
-    : 'Free';
+      : team.plan === 'expired'
+        ? 'No active plan'
+        : team.plan.charAt(0).toUpperCase() + team.plan.slice(1)
+    : 'No active plan';
   const trialEnd = billing?.accountTrialEndsAt ? new Date(billing.accountTrialEndsAt) : null;
   const trialDaysLeft = trialEnd
     ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86_400_000))
@@ -103,6 +105,8 @@ export function AppShell() {
   const showBandwidthBanner = !!billing?.bandwidthBlocked;
   const showTrialBanner =
     billing?.plan === 'trial' && !billing.suspended && !showBandwidthBanner && trialDaysLeft !== null;
+  const showExpiredBanner =
+    billing?.plan === 'expired' && !billing.suspended && !showBandwidthBanner;
   const showSuspendedBanner = !!billing?.suspended && !showBandwidthBanner;
   const initials = (me?.user.name || me?.user.email || '?')
     .split(/[\s@._-]+/)
@@ -215,8 +219,8 @@ export function AppShell() {
             <Link to="/billing" className="aws-plan-card" onClick={() => setMobileNavOpen(false)}>
               <div>
                 <span className="aws-plan-label">{planLabel} plan</span>
-                <b>{team?.plan === 'free' ? 'Upgrade for more room' : 'Workspace capacity'}</b>
-                <em>{team?.plan === 'free' ? 'Projects, services, bandwidth' : 'Limits and invoices'}</em>
+                <b>{team?.plan === 'expired' ? 'Choose a plan to deploy' : 'Workspace capacity'}</b>
+                <em>{team?.plan === 'expired' ? 'Hobby, Pro, or custom' : 'Limits and invoices'}</em>
               </div>
               <span className="aws-plan-link">View plan →</span>
             </Link>
@@ -273,8 +277,8 @@ export function AppShell() {
               <Link to="/billing" className="aws-plan-card">
                 <div>
                   <span className="aws-plan-label">{planLabel} plan</span>
-                  <b>{team?.plan === 'free' ? 'Upgrade for more room' : 'Workspace capacity'}</b>
-                  <em>{team?.plan === 'free' ? 'Projects, services, bandwidth' : 'Limits and invoices'}</em>
+                  <b>{team?.plan === 'expired' ? 'Choose a plan to deploy' : 'Workspace capacity'}</b>
+                  <em>{team?.plan === 'expired' ? 'Hobby, Pro, or custom' : 'Limits and invoices'}</em>
                 </div>
                 <span className="aws-plan-link">View plan →</span>
               </Link>
@@ -315,17 +319,19 @@ export function AppShell() {
             </div>
           </div>
 
-          {(showTrialBanner || showSuspendedBanner || showBandwidthBanner) && (
-            <div className={`trial-banner${showSuspendedBanner || showBandwidthBanner ? ' trial-banner-urgent' : ''}`}>
+          {(showTrialBanner || showSuspendedBanner || showBandwidthBanner || showExpiredBanner) && (
+            <div className={`trial-banner${showSuspendedBanner || showBandwidthBanner || showExpiredBanner ? ' trial-banner-urgent' : ''}`}>
               <span>
                 {showBandwidthBanner
                   ? 'Monthly bandwidth limit reached. Services are paused until the next monthly reset or a plan upgrade.'
                   : showSuspendedBanner
-                    ? 'Your free trial has ended. Subscribe to restart your services.'
-                    : `Free trial: ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left. You can run up to 3 services with 1 GB bandwidth.`}
+                    ? 'Your trial has ended. Subscribe to restart your services.'
+                    : showExpiredBanner
+                      ? 'Your workspace has no active plan. Choose Hobby or Pro to resume deploying.'
+                      : `Free trial: ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left. You can run up to 3 services with 1 GB bandwidth.`}
               </span>
               <Link to="/billing">
-                {showBandwidthBanner ? 'Upgrade plan' : showSuspendedBanner ? 'Subscribe now' : 'View plans'}
+                {showBandwidthBanner ? 'Upgrade plan' : showSuspendedBanner || showExpiredBanner ? 'View plans' : 'View plans'}
               </Link>
             </div>
           )}

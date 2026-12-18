@@ -13,14 +13,6 @@ import {
 } from '../currency';
 import '../marketing.css';
 
-const FREE_FEATURES = [
-  '3 projects and 3 services',
-  '1 GB monthly bandwidth',
-  '1 custom domain',
-  'Push-to-deploy and live logs',
-  'Health checks and rollbacks',
-];
-
 const HOBBY_FEATURES = [
   '10 projects and 7 services',
   '7 GB monthly bandwidth',
@@ -42,12 +34,12 @@ const PRO_FEATURES = [
 ];
 
 const COMPARE = [
-  { label: 'Projects', free: '3', hobby: '10', pro: '100' },
-  { label: 'Services', free: '3', hobby: '7', pro: '30' },
-  { label: 'Bandwidth per month', free: '1 GB', hobby: '7 GB', pro: '25 GB' },
-  { label: 'Custom domains', free: '1', hobby: '3', pro: '20' },
-  { label: 'Workspace trial', free: '7 days / 3 services', hobby: '—', pro: '—' },
-  { label: 'Hard caps, no overage bills', free: 'Yes', hobby: 'Yes', pro: 'Yes' },
+  { label: 'Projects', hobby: '10', pro: '100' },
+  { label: 'Services', hobby: '7', pro: '30' },
+  { label: 'Bandwidth per month', hobby: '7 GB', pro: '25 GB' },
+  { label: 'Custom domains', hobby: '3', pro: '20' },
+  { label: 'Workspace trial', hobby: '—', pro: '—' },
+  { label: 'Hard caps, no overage bills', hobby: 'Yes', pro: 'Yes' },
 ];
 
 const INCLUDED = [
@@ -96,7 +88,7 @@ export default function Pricing() {
           </p>
           <div className="mk-page-hero-actions">
             <ConsoleLink className="mk-btn mk-btn-primary mk-btn-lg" to={me ? '/app' : '/register'}>
-              {me ? 'Open console' : 'Start for free'}
+              {me ? 'Open console' : 'Start 7-day trial'}
             </ConsoleLink>
             <a className="mk-btn mk-btn-secondary mk-btn-lg" href="#compare">
               Compare plans
@@ -126,27 +118,7 @@ export default function Pricing() {
               Yearly
             </button>
           </div>
-          <div className="mk-pricing-grid mk-pricing-grid-four">
-            <article className="mk-plan mk-plan-free">
-              <div className="mk-plan-head">
-                <span className="mk-plan-name">Free</span>
-                <span className="mk-plan-badge">Always free</span>
-              </div>
-              <div className="mk-plan-price">
-                ₹0 <span>/ forever</span>
-              </div>
-              <p>For experiments and tiny projects that need a real home.</p>
-              <ul className="mk-plan-list">
-                {FREE_FEATURES.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-              <ConsoleLink className="mk-btn mk-btn-secondary mk-btn-block" to={me ? '/app' : '/register'}>
-                {me ? 'Go to console' : 'Start for free'}
-              </ConsoleLink>
-              <div className="mk-plan-note">No card required. Upgrade any time.</div>
-            </article>
-
+          <div className="mk-pricing-grid mk-pricing-grid-three">
             <article className="mk-plan">
               <div className="mk-plan-head">
                 <span className="mk-plan-name">Hobby</span>
@@ -216,7 +188,6 @@ export default function Pricing() {
               <thead>
                 <tr>
                   <th>Capacity</th>
-                  <th>Free</th>
                   <th>Hobby</th>
                   <th className="is-pro">Pro</th>
                 </tr>
@@ -225,7 +196,6 @@ export default function Pricing() {
                 {COMPARE.map((row) => (
                   <tr key={row.label}>
                     <td>{row.label}</td>
-                    <td>{row.free}</td>
                     <td>{row.hobby}</td>
                     <td className="is-pro">{row.pro}</td>
                   </tr>
@@ -307,18 +277,11 @@ export default function Pricing() {
               </p>
             </details>
             <details>
-              <summary>Is there a free plan?</summary>
-              <p>
-                Yes. The Free plan is always available with 3 projects, 3 services, 1 GB monthly
-                bandwidth, and 1 custom domain.
-              </p>
-            </details>
-            <details>
               <summary>How does monthly bandwidth work?</summary>
               <p>
-                Free and trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of
-                outbound bandwidth per calendar month (UTC). Allowances reset on the 1st. When a
-                workspace reaches its cap, services pause until the reset or a plan upgrade.
+                Trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of outbound
+                bandwidth per calendar month (UTC). Allowances reset on the 1st. When a workspace
+                reaches its cap, services pause until the reset or a plan upgrade.
               </p>
             </details>
             <details>

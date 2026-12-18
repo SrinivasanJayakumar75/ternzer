@@ -491,9 +491,9 @@ export default function Landing() {
               <summary>How does monthly bandwidth work?</summary>
               <p>
                 Hobby includes 7 GB and Pro includes 25 GB of outbound bandwidth each calendar month
-                (UTC), resetting on the 1st. Free and trial workspaces include 1 GB. If a workspace
-                reaches its cap, services pause until the next monthly reset or a plan upgrade. There
-                are no metered overage charges.
+                (UTC), resetting on the 1st. Trial workspaces include 1 GB. If a workspace reaches its
+                cap, services pause until the next monthly reset or a plan upgrade. There are no
+                metered overage charges.
               </p>
             </details>
             <details>

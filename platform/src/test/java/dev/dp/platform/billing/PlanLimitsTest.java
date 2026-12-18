@@ -7,9 +7,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PlanLimitsTest {
 
     @Test
-    void mapsPaidPlansAndFallsBackToFree() {
-        assertThat(PlanLimits.forPlan(null)).isEqualTo(PlanLimits.FREE);
-        assertThat(PlanLimits.forPlan("FREE")).isEqualTo(PlanLimits.FREE);
+    void mapsPaidPlansAndFallsBackToExpired() {
+        assertThat(PlanLimits.forPlan(null)).isEqualTo(PlanLimits.EXPIRED);
+        assertThat(PlanLimits.forPlan("free")).isEqualTo(PlanLimits.EXPIRED);
+        assertThat(PlanLimits.forPlan("expired")).isEqualTo(PlanLimits.EXPIRED);
         assertThat(PlanLimits.forPlan("hobby")).isEqualTo(PlanLimits.HOBBY);
         assertThat(PlanLimits.forPlan("PRO")).isEqualTo(PlanLimits.PRO);
         assertThat(PlanLimits.forPlan("unknown")).isEqualTo(PlanLimits.PRO);
@@ -36,10 +37,13 @@ class PlanLimitsTest {
     }
 
     @Test
-    void freeAndTrialGetThreeServicesAndOneGigabyte() {
-        for (PlanLimits.Limits plan : new PlanLimits.Limits[]{PlanLimits.FREE, PlanLimits.TRIAL}) {
-            assertThat(plan.serviceLimit()).isEqualTo(3);
-            assertThat(plan.bandwidthLimitBytes()).isEqualTo(PlanLimits.BYTES_PER_GB);
-        }
+    void trialGetsThreeServicesAndOneGigabyteAndFreeIsRemoved() {
+        assertThat(PlanLimits.TRIAL.serviceLimit()).isEqualTo(3);
+        assertThat(PlanLimits.TRIAL.bandwidthLimitBytes()).isEqualTo(PlanLimits.BYTES_PER_GB);
+        assertThat(PlanLimits.all())
+                .extracting(PlanLimits.Limits::id)
+                .doesNotContain("free", "trial");
+        assertThat(PlanLimits.EXPIRED.serviceLimit()).isZero();
+        assertThat(PlanLimits.EXPIRED.bandwidthLimitBytes()).isZero();
     }
 }

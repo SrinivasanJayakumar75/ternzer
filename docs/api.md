@@ -229,12 +229,12 @@ Hobby is ₹385/month or ₹4,620/year and Pro is ₹1,795/month or ₹21,540/ye
 get a separate app-managed 7-day trial with 1 project, 3 services, 1 GB monthly bandwidth,
 and 1 domain. When it expires, services stop until a subscription is active. Billing state
 is per team (the team is the billing account). `teams.plan` is the entitlement source of
-truth: `trial`, `hobby`, or `pro` while active; `free` otherwise. Fixed caps are enforced
+truth: `trial`, `hobby`, or `pro` while active; `expired` when trial/payment expires
+(blocked until subscribing). There is no public Free plan. Fixed caps are enforced
 server-side:
 
 | Plan | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|
-| `free` | 3 | 3 | 1 GB | 1 |
 | `trial` | 1 | 3 | 1 GB | 1 |
 | `hobby` | 10 | 7 | 7 GB | 3 |
 | `pro` | 100 | 30 | 25 GB | 20 |
@@ -270,7 +270,7 @@ literal `polar_whs_` secrets verify. Timestamps older than 5 minutes are rejecte
 Handled events: every `subscription.*` event and `customer.state_changed`. Subscription
 metadata/customer `external_id` maps the event to a team. A verified active/trialing event
 sets the plan to `metadata.plan`, falling back to the product ID and then `pro`;
-revocation/cancellation sets it back to `free`. `past_due` keeps paid access while Polar
+revocation/cancellation sets it to `expired` and stops services. `past_due` keeps paid access while Polar
 retries the payment, and the Billing page directs the owner to the portal.
 When Polar is unconfigured, `/billing` reports `configured: false`, checkout/portal return
 `503`, and the dashboard explains which environment variables are missing.
