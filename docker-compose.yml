@@ -65,6 +65,18 @@ services:
     logging: *default-logging
     networks: [build]
 
+  # Local development only: captures verification and password-reset emails.
+  # Start with: docker compose --profile dev --env-file .env.local up -d --build
+  # Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.20
+    profiles: ["dev"]
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+    logging: *default-logging
+    networks: [control]
+
   api:
     build: ./platform
     image: dp/platform:dev
@@ -166,6 +178,13 @@ services:
       DP_SERVICE_MEMORY_MB: ${DP_SERVICE_MEMORY_MB:-512}
       DP_HOST_CPU_BUDGET: ${DP_HOST_CPU_BUDGET:-8.0}
       DP_HOST_MEMORY_BUDGET_MB: ${DP_HOST_MEMORY_BUDGET_MB:-8192}
+      DP_SMTP_HOST: ${DP_SMTP_HOST:-}
+      DP_SMTP_PORT: ${DP_SMTP_PORT:-587}
+      DP_SMTP_USERNAME: ${DP_SMTP_USERNAME:-}
+      DP_SMTP_PASSWORD: ${DP_SMTP_PASSWORD:-}
+      DP_SMTP_AUTH: ${DP_SMTP_AUTH:-true}
+      DP_SMTP_STARTTLS: ${DP_SMTP_STARTTLS:-true}
+      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.dev}
       DP_BUILD_MODE: ${DP_BUILD_MODE:-buildkit}
       DP_BUILDKIT_HOST: ${DP_BUILDKIT_HOST:-tcp://buildkit:1234}
       DP_SECRET_KEY: ${DP_SECRET_KEY:-}

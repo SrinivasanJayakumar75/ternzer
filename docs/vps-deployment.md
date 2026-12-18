@@ -160,6 +160,21 @@ are not created.
 
 ### SMTP
 
+Email verification and password reset require SMTP. Set these in `.env` and redeploy `api` and `worker` (both receive them from `docker-compose.yml`):
+
+```env
+DP_SMTP_HOST=smtp.your-provider.com
+DP_SMTP_PORT=587
+DP_SMTP_USERNAME=your-smtp-username
+DP_SMTP_PASSWORD=your-smtp-password
+DP_SMTP_AUTH=true
+DP_SMTP_STARTTLS=true
+DP_MAIL_FROM=no-reply@your-verified-domain.com
+```
+
+Use a provider that lets you verify the sending domain (Resend, Brevo, SES, Postmark, etc.). After redeploying, `/api/v1/public/config` should report `"passwordResetEnabled":true`; then test signup → verification email → verify → forgot password.
+
+
 Configure `DP_SMTP_*` and `DP_MAIL_FROM` to enable signup verification email and
 password-reset email. Without SMTP, email/password signup returns 503, self-service
 password reset stays disabled, and email alerts are event-only. Google/GitHub accounts are

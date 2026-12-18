@@ -90,8 +90,11 @@ Prerequisites: Docker Desktop (Compose), Java 21+, Git.
 
 ```powershell
 mvn -f platform/pom.xml -DskipTests package      # api/worker jar
-docker compose up -d --build                     # postgres, traefik, api, worker, web
+# Local dev with Mailpit (captures verification/reset emails at http://localhost:8025)
+docker compose --profile dev --env-file .env.local up -d --build
 ```
+
+`DP_SMTP_HOST=mailpit`, port `1025`, no auth/TLS is already configured in `.env.local`.
 
 | URL | What |
 |---|---|
@@ -101,6 +104,7 @@ docker compose up -d --build                     # postgres, traefik, api, worke
 | http://localhost:3000/billing | Plan, trial and Polar billing portal |
 | http://localhost:8090/actuator/health | API health |
 | http://localhost:8081 | Traefik dashboard |
+| http://localhost:8025 | Mailpit inbox (local verification/reset emails) |
 
 No demo account is seeded. To create the first owner on an empty database, set
 `DP_BOOTSTRAP_EMAIL` and a 16+ character `DP_BOOTSTRAP_PASSWORD` in `.env.local` before the
