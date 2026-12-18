@@ -1,5 +1,6 @@
 package dev.dp.platform.identity;
 
+import dev.dp.platform.billing.BandwidthService;
 import dev.dp.platform.billing.PlanResolver;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.Passwords;
@@ -30,7 +31,8 @@ class AuthServiceEmailTest {
                         Instant.now().plusSeconds(600), null)));
         when(repo.findUser(userId)).thenReturn(Optional.of(user));
 
-        AuthService auth = new AuthService(repo, mock(ProjectRepo.class), mock(PlanResolver.class));
+        AuthService auth = new AuthService(repo, mock(ProjectRepo.class), mock(PlanResolver.class),
+                mock(BandwidthService.class));
         assertThat(auth.verifyEmail(raw).emailVerifiedAt()).isNotNull();
 
         verify(repo).markEmailVerified(userId);
@@ -45,7 +47,8 @@ class AuthServiceEmailTest {
         when(repo.verificationByHash(Passwords.sha256("expired")))
                 .thenReturn(Optional.of(new AuthRepo.VerificationRow(UUID.randomUUID(), user.id(),
                         Instant.now().minusSeconds(1), null)));
-        AuthService auth = new AuthService(repo, mock(ProjectRepo.class), mock(PlanResolver.class));
+        AuthService auth = new AuthService(repo, mock(ProjectRepo.class), mock(PlanResolver.class),
+                mock(BandwidthService.class));
 
         assertThatThrownBy(() -> auth.verifyEmail("expired"))
                 .isInstanceOf(ApiException.class);

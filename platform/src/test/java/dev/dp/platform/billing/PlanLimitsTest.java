@@ -29,9 +29,17 @@ class PlanLimitsTest {
         assertThat(PlanLimits.PRO.yearlyPriceMinor()).isEqualTo(PlanLimits.PRO.priceMinor() * 12);
         assertThat(PlanLimits.paid()).containsExactly(PlanLimits.HOBBY, PlanLimits.PRO);
 
-        assertThat(PlanLimits.HOBBY.teamCpuLimit()).isLessThan(PlanLimits.PRO.teamCpuLimit());
-        assertThat(PlanLimits.HOBBY.teamMemoryLimitMb()).isLessThan(PlanLimits.PRO.teamMemoryLimitMb());
-        assertThat(PlanLimits.HOBBY.serviceCpuLimit()).isLessThanOrEqualTo(PlanLimits.HOBBY.teamCpuLimit());
-        assertThat(PlanLimits.PRO.serviceMemoryLimitMb()).isLessThanOrEqualTo(PlanLimits.PRO.teamMemoryLimitMb());
+        assertThat(PlanLimits.HOBBY.serviceLimit()).isEqualTo(7);
+        assertThat(PlanLimits.PRO.serviceLimit()).isEqualTo(30);
+        assertThat(PlanLimits.HOBBY.bandwidthLimitBytes()).isEqualTo(7L * PlanLimits.BYTES_PER_GB);
+        assertThat(PlanLimits.PRO.bandwidthLimitBytes()).isEqualTo(25L * PlanLimits.BYTES_PER_GB);
+    }
+
+    @Test
+    void freeAndTrialGetThreeServicesAndOneGigabyte() {
+        for (PlanLimits.Limits plan : new PlanLimits.Limits[]{PlanLimits.FREE, PlanLimits.TRIAL}) {
+            assertThat(plan.serviceLimit()).isEqualTo(3);
+            assertThat(plan.bandwidthLimitBytes()).isEqualTo(PlanLimits.BYTES_PER_GB);
+        }
     }
 }

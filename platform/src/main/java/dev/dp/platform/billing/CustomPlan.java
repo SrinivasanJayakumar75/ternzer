@@ -13,10 +13,7 @@ public record CustomPlan(
         String billingInterval,
         int projectLimit,
         int serviceLimit,
-        double teamCpuLimit,
-        int teamMemoryLimitMb,
-        double serviceCpuLimit,
-        int serviceMemoryLimitMb,
+        long bandwidthLimitBytes,
         int domainLimit,
         String status,
         LocalDate contractStart,
@@ -29,9 +26,7 @@ public record CustomPlan(
     public CustomPlanView view() {
         return new CustomPlanView(
                 name, priceMinor, currency, billingInterval, status,
-                projectLimit, serviceLimit,
-                teamCpuLimit, teamMemoryLimitMb,
-                serviceCpuLimit, serviceMemoryLimitMb,
-                domainLimit, contractStart, contractEnd, nextInvoiceAt, invoiceNote);
+                projectLimit, serviceLimit, bandwidthLimitBytes, domainLimit,
+                contractStart, contractEnd, nextInvoiceAt, invoiceNote);
     }
 }

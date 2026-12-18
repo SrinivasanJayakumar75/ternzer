@@ -41,7 +41,8 @@ public class AuthRepo {
             rs.getTimestamp("trial_started_at") == null ? null : rs.getTimestamp("trial_started_at").toInstant(),
             rs.getTimestamp("trial_ends_at") == null ? null : rs.getTimestamp("trial_ends_at").toInstant(),
             rs.getBoolean("trial_used"),
-            rs.getTimestamp("suspended_at") == null ? null : rs.getTimestamp("suspended_at").toInstant());
+            rs.getTimestamp("suspended_at") == null ? null : rs.getTimestamp("suspended_at").toInstant(),
+            rs.getTimestamp("bandwidth_blocked_at") == null ? null : rs.getTimestamp("bandwidth_blocked_at").toInstant());
 
     private static final RowMapper<Membership> MEMBERSHIP = (rs, i) -> new Membership(
             rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class),
@@ -265,10 +266,24 @@ public class AuthRepo {
     public void activatePlan(UUID id, String plan) {
         jdbc.sql("""
                         update teams
-                        set plan = :p, suspended_at = null
+                        set plan = :p, suspended_at = null, bandwidth_blocked_at = null
                         where id = :id
                         """)
                 .param("p", plan).param("id", id).update();
+    }
+
+    public void blockBandwidth(UUID id) {
+        jdbc.sql("update teams set bandwidth_blocked_at = coalesce(bandwidth_blocked_at, now()) where id = :id")
+                .param("id", id).update();
+    }
+
+    public void unblockBandwidth(UUID id) {
+        jdbc.sql("update teams set bandwidth_blocked_at = null where id = :id")
+                .param("id", id).update();
+    }
+
+    public List<Team> listTeams() {
+        return jdbc.sql("select * from teams order by created_at").query(TEAM).list();
     }
 
     public List<Team> findExpiredTrials(Instant now) {
@@ -283,7 +298,7 @@ public class AuthRepo {
     }
 
     public List<Team> listSuspendedTeams() {
-        return jdbc.sql("select * from teams where suspended_at is not null")
+        return jdbc.sql("select * from teams where suspended_at is not null or bandwidth_blocked_at is not null")
                 .query(TEAM).list();
     }
 

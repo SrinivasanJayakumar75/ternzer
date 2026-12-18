@@ -11,7 +11,7 @@
     },
     "/pricing": {
       "title": "Pricing — Flat-rate deployment platform | Ternzer",
-      "description": "Ternzer pricing: Free, Hobby and Pro plans with fixed monthly or yearly prices, hard CPU, RAM, project and domain limits, and no surprise metered bills.",
+      "description": "Ternzer pricing: Free, Hobby and Pro plans with fixed monthly or yearly prices, clear service, project, monthly bandwidth and domain limits, and no surprise metered bills.",
       "changefreq": "weekly",
       "priority": "0.9"
     },

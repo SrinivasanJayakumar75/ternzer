@@ -2,23 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, errMsg, toast, Usage } from '../api';
+import { formatBandwidth } from '../bandwidth';
 import { priceLabel } from '../currency';
 
 function pct(used: number, limit: number) {
   if (!limit) return 0;
   return Math.min(100, Math.round((used / limit) * 100));
-}
-
-function cpu(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
-}
-
-function memory(mb: number) {
-  if (mb >= 1024) {
-    const gb = mb / 1024;
-    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
-  }
-  return `${mb} MB`;
 }
 
 function money(amountMinor: number, currency: string) {
@@ -89,10 +78,13 @@ export default function TeamUsage() {
   const custom = usage?.customPlan ?? null;
   const projectPct = pct(usage?.projects ?? 0, usage?.projectLimit ?? 0);
   const servicePct = pct(usage?.services ?? 0, usage?.serviceLimit ?? 0);
-  const cpuPct = pct(usage?.cpuUsed ?? 0, usage?.cpuLimit ?? 0);
-  const memoryPct = pct(usage?.memoryUsedMb ?? 0, usage?.memoryLimitMb ?? 0);
+  const bandwidthPct = pct(usage?.bandwidthUsedBytes ?? 0, usage?.bandwidthLimitBytes ?? 0);
   const nextInvoice = when(custom?.nextInvoiceAt);
   const contractEnd = when(custom?.contractEnd);
+  const resetAt = when(usage?.bandwidthResetAt);
+  const remaining = Math.max(0, (usage?.bandwidthLimitBytes ?? 0) - (usage?.bandwidthUsedBytes ?? 0));
+  const exhausted =
+    !!usage && usage.bandwidthLimitBytes > 0 && usage.bandwidthUsedBytes >= usage.bandwidthLimitBytes;
 
   return (
     <div className="page">
@@ -110,6 +102,13 @@ export default function TeamUsage() {
         </div>
       </div>
 
+      {(usage?.bandwidthBlocked || exhausted) && (
+        <div className="alert alert-error">
+          Monthly bandwidth limit reached. Services are paused until {resetAt ?? 'the next monthly reset'}{' '}
+          or until the workspace is upgraded to a plan with more bandwidth.
+        </div>
+      )}
+
       {usage?.plan === 'custom' && custom && (
         <div className="card card-pad" style={{ marginBottom: 18 }}>
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
@@ -119,17 +118,16 @@ export default function TeamUsage() {
             </span>
           </div>
           <div className="row" style={{ alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-            <b style={{ fontSize: 22 }}>
-              {money(custom.priceMinor, custom.currency)}
-            </b>
+            <b style={{ fontSize: 22 }}>{money(custom.priceMinor, custom.currency)}</b>
             <span className="note">
               {custom.billingInterval === 'year' ? '/ year' : '/ month'} / flat invoice price
             </span>
           </div>
           <div className="note" style={{ marginBottom: 6 }}>
             {custom.name} is billed at a fixed negotiated price. The usage below is measured against
-            your custom hard limits and does not change your invoice. Exceeding a limit blocks new
-            resources instead of adding metered charges.
+            your custom hard limits and does not change your invoice. Exceeding a project or service
+            limit blocks new resources; reaching the bandwidth cap pauses services until reset or
+            upgrade.
           </div>
           {nextInvoice && (
             <div className="billing-stat-row">
@@ -169,12 +167,12 @@ export default function TeamUsage() {
           <div className="l">services</div>
         </div>
         <div className="stat">
-          <div className="n">{cpu(usage?.cpuUsed ?? 0)}</div>
-          <div className="l">vCPU allocated</div>
+          <div className="n">{formatBandwidth(usage?.bandwidthUsedBytes ?? 0)}</div>
+          <div className="l">bandwidth used</div>
         </div>
         <div className="stat">
-          <div className="n">{memory(usage?.memoryUsedMb ?? 0)}</div>
-          <div className="l">RAM allocated</div>
+          <div className="n">{formatBandwidth(remaining)}</div>
+          <div className="l">bandwidth remaining</div>
         </div>
       </div>
 
@@ -202,33 +200,20 @@ export default function TeamUsage() {
         </div>
       </div>
 
-      <div className="card card-pad" style={{ marginBottom: 12 }}>
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <span className="card-title">CPU</span>
-          <span className="note mono">
-            {cpu(usage?.cpuUsed ?? 0)}/{cpu(usage?.cpuLimit ?? 0)} vCPU
-          </span>
-        </div>
-        <div className={`progress${cpuPct >= 80 ? ' warn' : ''}`}>
-          <span style={{ width: `${cpuPct}%` }} />
-        </div>
-        <div className="note" style={{ marginTop: 8 }}>
-          Each service can use up to {cpu(usage?.serviceCpuLimit ?? 0)} vCPU.
-        </div>
-      </div>
-
       <div className="card card-pad">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <span className="card-title">Memory</span>
+          <span className="card-title">Monthly bandwidth</span>
           <span className="note mono">
-            {memory(usage?.memoryUsedMb ?? 0)}/{memory(usage?.memoryLimitMb ?? 0)}
+            {formatBandwidth(usage?.bandwidthUsedBytes ?? 0)}/{formatBandwidth(usage?.bandwidthLimitBytes ?? 0)}
           </span>
         </div>
-        <div className={`progress${memoryPct >= 80 ? ' warn' : ''}`}>
-          <span style={{ width: `${memoryPct}%` }} />
+        <div className={`progress${bandwidthPct >= 80 ? ' warn' : ''}`}>
+          <span style={{ width: `${bandwidthPct}%` }} />
         </div>
         <div className="note" style={{ marginTop: 8 }}>
-          Each service can use up to {memory(usage?.serviceMemoryLimitMb ?? 0)} of RAM.
+          Counts outbound traffic from your running services. Resets on {resetAt ?? 'the 1st of each month'} (UTC).
+          There are no metered overage charges: if the allowance runs out, services pause until the
+          next reset or a plan upgrade.
         </div>
       </div>
 
@@ -243,7 +228,7 @@ export default function TeamUsage() {
           </>
         ) : usage?.plan === 'free' ? (
           <>
-            Hobby includes 10 projects, 10 services, 1 vCPU, and 2 GB RAM.{' '}
+            Hobby includes 10 projects, 7 services, and 7 GB monthly bandwidth.{' '}
             <Link to="/billing" style={{ color: 'var(--accent)' }}>
               Start a 7-day free trial
             </Link>{' '}

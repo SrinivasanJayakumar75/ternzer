@@ -45,7 +45,11 @@ public record DpProperties(
         String githubOauthCallbackUrl,
         String googleClientId,
         String googleClientSecret,
-        String googleOauthCallbackUrl
+        String googleOauthCallbackUrl,
+        double serviceCpuLimit,
+        int serviceMemoryMb,
+        double hostCpuBudget,
+        int hostMemoryBudgetMb
 ) {
     public boolean githubConfigured() {
         return githubClientId != null && !githubClientId.isBlank()

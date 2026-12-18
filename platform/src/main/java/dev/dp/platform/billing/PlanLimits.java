@@ -3,11 +3,14 @@ package dev.dp.platform.billing;
 import java.util.List;
 
 /**
- * Fixed plan catalogue for the single-VPS launch. These limits are intentionally
- * enforced at both the workspace and per-service level so a customer cannot
- * consume the whole host by creating many large services.
+ * Plan catalogue for the hosted platform. Plans differ by projects, services,
+ * monthly outbound bandwidth and custom domains. CPU/RAM are platform runtime
+ * safety controls, not plan entitlements.
  */
 public final class PlanLimits {
+
+    public static final long BYTES_PER_GB = 1024L * 1024L * 1024L;
+    public static final long DEFAULT_CUSTOM_BANDWIDTH_BYTES = 25L * BYTES_PER_GB;
 
     public record Limits(
             String id,
@@ -18,10 +21,7 @@ public final class PlanLimits {
             long yearlyUsdPriceMinor,
             int projectLimit,
             int serviceLimit,
-            double teamCpuLimit,
-            int teamMemoryLimitMb,
-            double serviceCpuLimit,
-            int serviceMemoryLimitMb,
+            long bandwidthLimitBytes,
             int domainLimit
     ) {
         public boolean paid() {
@@ -39,31 +39,19 @@ public final class PlanLimits {
 
     public static final Limits FREE = new Limits(
             "free", "Free", 0L, 0L, 0L, 0L,
-            3, 5,
-            0.5, 1024,
-            0.25, 512,
-            1);
+            3, 3, 1L * BYTES_PER_GB, 1);
 
     public static final Limits TRIAL = new Limits(
             "trial", "Free trial", 0L, 0L, 0L, 0L,
-            1, 2,
-            0.5, 1024,
-            0.25, 512,
-            1);
+            1, 3, 1L * BYTES_PER_GB, 1);
 
     public static final Limits HOBBY = new Limits(
             "hobby", "Hobby", 38_500L, 399L, 462_000L, 4_788L,
-            10, 10,
-            1.0, 2048,
-            0.5, 1024,
-            3);
+            10, 7, 7L * BYTES_PER_GB, 3);
 
     public static final Limits PRO = new Limits(
             "pro", "Pro", 179_500L, 1_899L, 2_154_000L, 22_788L,
-            100, 40,
-            4.0, 8192,
-            2.0, 4096,
-            20);
+            100, 30, 25L * BYTES_PER_GB, 20);
 
     private static final List<Limits> ALL = List.of(FREE, TRIAL, HOBBY, PRO);
     private static final List<Limits> PAID = List.of(HOBBY, PRO);

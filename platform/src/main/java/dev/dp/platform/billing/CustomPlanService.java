@@ -19,10 +19,9 @@ public class CustomPlanService {
 
     private static final int MAX_PROJECTS = 100_000;
     private static final int MAX_SERVICES = 100_000;
-    private static final double MAX_CPU = 1024.0;
-    private static final int MAX_MEMORY_MB = 1_048_576;
     private static final int MAX_DOMAINS = 100_000;
     private static final long MAX_PRICE_MINOR = 1_000_000_000_000L;
+    private static final long MAX_BANDWIDTH_BYTES = 10_000L * PlanLimits.BYTES_PER_GB;
 
     public record Request(
             String name,
@@ -31,10 +30,7 @@ public class CustomPlanService {
             String billingInterval,
             Integer projectLimit,
             Integer serviceLimit,
-            Double teamCpuLimit,
-            Integer teamMemoryLimitMb,
-            Double serviceCpuLimit,
-            Integer serviceMemoryLimitMb,
+            Long bandwidthLimitBytes,
             Integer domainLimit,
             String status,
             LocalDate contractStart,
@@ -130,18 +126,11 @@ public class CustomPlanService {
 
         int projectLimit = requiredInt(r.projectLimit(), "projectLimit", 1, MAX_PROJECTS);
         int serviceLimit = requiredInt(r.serviceLimit(), "serviceLimit", 1, MAX_SERVICES);
-        double teamCpuLimit = requiredDouble(r.teamCpuLimit(), "teamCpuLimit", 0.01, MAX_CPU);
-        int teamMemoryLimitMb = requiredInt(r.teamMemoryLimitMb(), "teamMemoryLimitMb", 1, MAX_MEMORY_MB);
-        double serviceCpuLimit = requiredDouble(r.serviceCpuLimit(), "serviceCpuLimit", 0.01, MAX_CPU);
-        int serviceMemoryLimitMb = requiredInt(r.serviceMemoryLimitMb(), "serviceMemoryLimitMb", 1, MAX_MEMORY_MB);
+        long bandwidthLimitBytes = r.bandwidthLimitBytes() == null
+                ? (existing == null ? PlanLimits.DEFAULT_CUSTOM_BANDWIDTH_BYTES : existing.bandwidthLimitBytes())
+                : requiredLong(r.bandwidthLimitBytes(), "bandwidthLimitBytes", 1, MAX_BANDWIDTH_BYTES);
         int domainLimit = requiredInt(r.domainLimit(), "domainLimit", 0, MAX_DOMAINS);
 
-        if (serviceCpuLimit > teamCpuLimit) {
-            throw ApiException.badRequest("serviceCpuLimit cannot exceed teamCpuLimit");
-        }
-        if (serviceMemoryLimitMb > teamMemoryLimitMb) {
-            throw ApiException.badRequest("serviceMemoryLimitMb cannot exceed teamMemoryLimitMb");
-        }
         if (r.contractStart() != null && r.contractEnd() != null && r.contractEnd().isBefore(r.contractStart())) {
             throw ApiException.badRequest("contractEnd cannot be before contractStart");
         }
@@ -153,10 +142,7 @@ public class CustomPlanService {
 
         return new CustomPlan(
                 teamId, name, priceMinor, currency, interval,
-                projectLimit, serviceLimit,
-                roundCpu(teamCpuLimit), teamMemoryLimitMb,
-                roundCpu(serviceCpuLimit), serviceMemoryLimitMb,
-                domainLimit, status,
+                projectLimit, serviceLimit, bandwidthLimitBytes, domainLimit, status,
                 r.contractStart(), r.contractEnd(), r.nextInvoiceAt(), note,
                 existing == null ? Instant.now() : existing.createdAt(),
                 Instant.now());
@@ -170,10 +156,7 @@ public class CustomPlanService {
         payload.put("billingInterval", p.billingInterval());
         payload.put("projectLimit", p.projectLimit());
         payload.put("serviceLimit", p.serviceLimit());
-        payload.put("teamCpuLimit", p.teamCpuLimit());
-        payload.put("teamMemoryLimitMb", p.teamMemoryLimitMb());
-        payload.put("serviceCpuLimit", p.serviceCpuLimit());
-        payload.put("serviceMemoryLimitMb", p.serviceMemoryLimitMb());
+        payload.put("bandwidthLimitBytes", p.bandwidthLimitBytes());
         payload.put("domainLimit", p.domainLimit());
         payload.put("status", p.status());
         return payload;
@@ -202,14 +185,6 @@ public class CustomPlanService {
         return value;
     }
 
-    private static double requiredDouble(Double value, String field, double min, double max) {
-        if (value == null) throw ApiException.badRequest(field + " is required");
-        if (!Double.isFinite(value) || value < min || value > max) {
-            throw ApiException.badRequest(field + " must be between " + min + " and " + max);
-        }
-        return value;
-    }
-
     private static String normalizeChoice(String value, String fallback, String field, String... allowed) {
         String normalized = value == null || value.isBlank()
                 ? fallback : value.trim().toLowerCase(Locale.ROOT);
@@ -225,9 +200,5 @@ public class CustomPlanService {
         if ("month".equals(normalized) || "monthly".equals(normalized)) return "month";
         if ("year".equals(normalized) || "yearly".equals(normalized) || "annual".equals(normalized)) return "year";
         throw ApiException.badRequest("billingInterval must be month or year");
-    }
-
-    private static double roundCpu(double cpu) {
-        return Math.round(cpu * 100.0) / 100.0;
     }
 }

@@ -1,5 +1,6 @@
 package dev.dp.platform.identity;
 
+import dev.dp.platform.billing.BandwidthService;
 import dev.dp.platform.billing.CustomPlanView;
 import dev.dp.platform.billing.PlanLimits;
 import dev.dp.platform.billing.PlanResolver;
@@ -34,11 +35,13 @@ public class AuthService {
     private final AuthRepo repo;
     private final ProjectRepo projects;
     private final PlanResolver plans;
+    private final BandwidthService bandwidth;
 
-    public AuthService(AuthRepo repo, ProjectRepo projects, PlanResolver plans) {
+    public AuthService(AuthRepo repo, ProjectRepo projects, PlanResolver plans, BandwidthService bandwidth) {
         this.repo = repo;
         this.projects = projects;
         this.plans = plans;
+        this.bandwidth = bandwidth;
     }
 
     @Transactional
@@ -311,13 +314,19 @@ public class AuthService {
     }
 
     public boolean isSuspended(UUID teamId) {
-        return repo.findTeam(teamId).map(t -> t.suspendedAt() != null).orElse(false);
+        return repo.findTeam(teamId)
+                .map(t -> t.suspendedAt() != null || t.bandwidthBlockedAt() != null)
+                .orElse(false);
     }
 
     public void assertNotSuspended(UUID teamId) {
-        if (isSuspended(teamId)) {
-            Team team = repo.findTeam(teamId).orElse(null);
-            if (team != null && "custom".equalsIgnoreCase(team.plan())) {
+        Team team = repo.findTeam(teamId).orElse(null);
+        if (team == null) return;
+        if (team.bandwidthBlockedAt() != null) {
+            throw new ApiException(402, "Monthly bandwidth limit reached. Upgrade your plan or wait for the monthly reset.");
+        }
+        if (team.suspendedAt() != null) {
+            if ("custom".equalsIgnoreCase(team.plan())) {
                 throw new ApiException(402, "Your custom plan workspace is suspended. Contact billing to restore access.");
             }
             throw new ApiException(402, "Your free trial has ended. Subscribe to continue deploying.");
@@ -384,8 +393,8 @@ public class AuthService {
 
     public record Usage(String plan, String planName, long projects, long services, long deployments,
                         int projectLimit, int serviceLimit,
-                        double cpuUsed, double cpuLimit, int memoryUsedMb, int memoryLimitMb,
-                        double serviceCpuLimit, int serviceMemoryLimitMb, int domainLimit,
+                        long bandwidthUsedBytes, long bandwidthLimitBytes, Instant bandwidthResetAt,
+                        boolean bandwidthBlocked, int domainLimit,
                         CustomPlanView customPlan) {
     }
 
@@ -393,6 +402,7 @@ public class AuthService {
         Team team = repo.findTeam(teamId).orElseThrow(() -> ApiException.notFound("team"));
         PlanResolver.Resolved resolved = plans.resolve(team);
         PlanLimits.Limits limits = resolved.limits();
+        BandwidthService.Snapshot bandwidthUsage = bandwidth.snapshot(team, limits);
         long projects = repo.countProjects(teamId);
         long services = repo.countServices(teamId);
         long deployments = repo.countDeployments(teamId);
@@ -404,12 +414,10 @@ public class AuthService {
                 deployments,
                 limits.projectLimit(),
                 limits.serviceLimit(),
-                repo.sumServiceCpu(teamId),
-                limits.teamCpuLimit(),
-                repo.sumServiceMemoryMb(teamId),
-                limits.teamMemoryLimitMb(),
-                limits.serviceCpuLimit(),
-                limits.serviceMemoryLimitMb(),
+                bandwidthUsage.usedBytes(),
+                bandwidthUsage.limitBytes(),
+                bandwidthUsage.resetsAt(),
+                team.bandwidthBlockedAt() != null,
                 limits.domainLimit(),
                 resolved.custom() == null ? null : resolved.custom().view());
     }

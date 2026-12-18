@@ -44,10 +44,7 @@ public class PlanResolver {
                 0L,
                 plan.projectLimit(),
                 plan.serviceLimit(),
-                plan.teamCpuLimit(),
-                plan.teamMemoryLimitMb(),
-                plan.serviceCpuLimit(),
-                plan.serviceMemoryLimitMb(),
+                plan.bandwidthLimitBytes(),
                 plan.domainLimit());
     }
 }

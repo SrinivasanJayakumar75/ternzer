@@ -85,7 +85,7 @@ as SHA-256 hashes only.
 | GET | `/teams/{id}/members` | | |
 | POST | `/teams/{id}/members` | `{ "email", "role" }` | user must already have an account |
 | DELETE | `/teams/{id}/members/{userId}` | | cannot remove yourself |
-| GET | `/teams/{id}/usage` | | `{ plan, planName, projects, services, deployments, projectLimit, serviceLimit, cpuUsed, cpuLimit, memoryUsedMb, memoryLimitMb, serviceCpuLimit, serviceMemoryLimitMb, domainLimit }` |
+| GET | `/teams/{id}/usage` | | `{ plan, planName, projects, services, deployments, projectLimit, serviceLimit, bandwidthUsedBytes, bandwidthLimitBytes, bandwidthResetAt, bandwidthBlocked, domainLimit, customPlan }` |
 
 ## Projects
 
@@ -226,22 +226,29 @@ Services store the last observed/deployed SHA in `lastCommitSha`, and each deplo
 ## Billing
 
 Hobby is ₹385/month or ₹4,620/year and Pro is ₹1,795/month or ₹21,540/year, billed by Polar. New workspaces
-get a separate app-managed 7-day trial with 1 project, 2 services, 0.5 vCPU, 1 GB RAM,
+get a separate app-managed 7-day trial with 1 project, 3 services, 1 GB monthly bandwidth,
 and 1 domain. When it expires, services stop until a subscription is active. Billing state
 is per team (the team is the billing account). `teams.plan` is the entitlement source of
 truth: `trial`, `hobby`, or `pro` while active; `free` otherwise. Fixed caps are enforced
 server-side:
 
-| Plan | Projects | Services | Workspace CPU/RAM | Per-service CPU/RAM |
+| Plan | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|
-| `free` | 3 | 5 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
-| `trial` | 1 | 2 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
-| `hobby` | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
-| `pro` | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
+| `free` | 3 | 3 | 1 GB | 1 |
+| `trial` | 1 | 3 | 1 GB | 1 |
+| `hobby` | 10 | 7 | 7 GB | 3 |
+| `pro` | 100 | 30 | 25 GB | 20 |
+
+Bandwidth is outbound container traffic measured by the worker from Docker network TX
+counters and resets on the 1st of each calendar month (UTC). Reaching the cap sets
+`teams.bandwidth_blocked_at` and stops services until reset or a plan upgrade. CPU/RAM are
+platform runtime controls, not billing-plan limits; scheduled/created services default to
+`DP_SERVICE_CPU_LIMIT` and `DP_SERVICE_MEMORY_MB`, with total allocations bounded by the
+global host budget.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| GET | `/billing` | | `{ plan, planName, status, configured, priceMinor, usdPriceMinor, interval, currency, trialDays, currentPeriodEnd, trialEnd, accountTrialEndsAt, cancelAtPeriodEnd, suspended, hasSubscription, provider, plans[] }` |
+| GET | `/billing` | | `{ plan, planName, status, configured, priceMinor, usdPriceMinor, interval, currency, trialDays, currentPeriodEnd, trialEnd, accountTrialEndsAt, cancelAtPeriodEnd, suspended, bandwidthBlocked, hasSubscription, provider, plans[], customPlan }` |
 | POST | `/billing/checkout?plan=hobby\|pro&interval=month\|year` | | creates a Polar checkout session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/billing/portal` | | creates a Polar customer portal session and returns `{ "url" }`; `OWNER`/`ADMIN` only |
 | POST | `/api/v1/hooks/polar` | raw Polar event | public; authenticated by `webhook-signature` |

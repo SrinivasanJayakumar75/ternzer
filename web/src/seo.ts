@@ -84,7 +84,7 @@ function softwareApplication() {
         price: '0',
         priceCurrency: 'INR',
         url: `${SITE_URL}/pricing`,
-        description: 'Free plan with 3 projects, 5 services, 0.5 vCPU, 1 GB RAM and 1 custom domain.',
+        description: 'Free plan with 3 projects, 3 services, 1 GB monthly bandwidth and 1 custom domain.',
       },
       {
         '@type': 'Offer',
@@ -92,7 +92,7 @@ function softwareApplication() {
         price: '385',
         priceCurrency: 'INR',
         url: `${SITE_URL}/pricing`,
-        description: 'Hobby plan with 10 projects, 10 services, 1 vCPU, 2 GB RAM and 3 custom domains; monthly price shown, billed monthly or yearly.',
+        description: 'Hobby plan with 10 projects, 7 services, 7 GB monthly bandwidth and 3 custom domains; monthly price shown, billed monthly or yearly.',
       },
       {
         '@type': 'Offer',
@@ -100,7 +100,7 @@ function softwareApplication() {
         price: '1795',
         priceCurrency: 'INR',
         url: `${SITE_URL}/pricing`,
-        description: 'Pro plan with 100 projects, 40 services, 4 vCPU, 8 GB RAM and 20 custom domains; monthly price shown, billed monthly or yearly.',
+        description: 'Pro plan with 100 projects, 30 services, 25 GB monthly bandwidth and 20 custom domains; monthly price shown, billed monthly or yearly.',
       },
     ],
   };
@@ -155,6 +155,11 @@ function structuredData(path: string): Record<string, unknown>[] {
             'Every deployment is immutable and numbered. Ternzer health-checks the new container before switching traffic, and keeps previous releases ready to roll back.',
         },
         {
+          question: 'How does monthly bandwidth work?',
+          answer:
+            'Hobby includes 7 GB and Pro includes 25 GB of outbound bandwidth each calendar month (UTC), resetting on the 1st. Free and trial workspaces include 1 GB. If a workspace reaches its cap, services pause until the next monthly reset or a plan upgrade. There are no metered overage charges.',
+        },
+        {
           question: 'How is my workspace isolated?',
           answer:
             'Ternzer isolates workspaces at the application layer: projects, services, deployments, environment variables, domains, API tokens, and audit events are scoped to your team and enforced by the API. Databases, workers, and private services do not receive public routes and communicate over internal DNS. Production builds run in rootless BuildKit on a separate build network with CPU and memory limits. On the shared single-host runtime, customer containers still share the host Docker runtime; a separate runtime host is supported for deployments that require stronger infrastructure isolation.',
@@ -172,12 +177,12 @@ function structuredData(path: string): Record<string, unknown>[] {
         {
           question: 'How does the 7-day trial work?',
           answer:
-            'New workspaces get a 7-day trial with up to 2 services. When the trial ends, the services stop until you subscribe. Subscribing charges the selected plan immediately, then renews monthly or yearly depending on the interval you choose. There is no second trial.',
+            'New workspaces get a 7-day trial with up to 3 services and 1 GB of monthly bandwidth. When the trial ends, the services stop until you subscribe. Subscribing charges the selected plan immediately, then renews monthly or yearly depending on the interval you choose. There is no second trial.',
         },
         {
           question: 'What happens when I hit a plan limit?',
           answer:
-            'Ternzer blocks the action that would exceed the cap and shows the current usage. It does not silently allow extra CPU or memory and then bill you for it. Upgrade the plan or resize services to continue.',
+            'Ternzer blocks the action that would exceed a project or service cap and shows the current usage. If monthly bandwidth runs out, services pause until the next monthly reset or a plan upgrade. There are no metered overage bills.',
         },
         {
           question: 'Can I change plans later?',
@@ -197,7 +202,12 @@ function structuredData(path: string): Record<string, unknown>[] {
         {
           question: 'Is there a free plan?',
           answer:
-            'Yes. The Free plan is always available with 3 projects, 5 services, 0.5 vCPU, 1 GB RAM, and 1 custom domain.',
+            'Yes. The Free plan is always available with 3 projects, 3 services, 1 GB monthly bandwidth, and 1 custom domain.',
+        },
+        {
+          question: 'How does monthly bandwidth work?',
+          answer:
+            'Free and trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of outbound bandwidth per calendar month (UTC). Allowances reset on the 1st. When a workspace reaches its cap, services pause until the reset or a plan upgrade.',
         },
         {
           question: 'How is my workspace isolated?',

@@ -128,13 +128,9 @@ public class ServiceController {
             throw ApiException.conflict("service limit reached (" + usage.serviceLimit() + " on the "
                     + usage.planName() + " plan)");
         }
-        double cpuLimit = body.cpuLimit() == null
-                ? Math.min(1.0, usage.serviceCpuLimit())
-                : body.cpuLimit();
-        int memoryMb = body.memoryMb() == null
-                ? Math.min(512, usage.serviceMemoryLimitMb())
-                : body.memoryMb();
-        validateResources(usage, null, cpuLimit, memoryMb);
+        double cpuLimit = body.cpuLimit() == null ? props.serviceCpuLimit() : body.cpuLimit();
+        int memoryMb = body.memoryMb() == null ? props.serviceMemoryMb() : body.memoryMb();
+        validateResources(null, cpuLimit, memoryMb);
 
         String kind = body.kind() == null ? "APP" : body.kind().trim().toUpperCase();
         if (!List.of("APP", "WORKER", "CRON", "DATABASE").contains(kind)) {
@@ -251,12 +247,11 @@ public class ServiceController {
     @PatchMapping("/{id}")
     public ServiceView patch(@PathVariable UUID id, @RequestBody PatchService body) {
         ServiceEntity s = load(id);
-        var usage = auth.usage(tenancy.teamId());
         boolean resourcesChanged = body.cpuLimit() != null || body.memoryMb() != null;
         double cpuLimit = body.cpuLimit() == null ? s.cpuLimit() : body.cpuLimit();
         int memoryMb = body.memoryMb() == null ? s.memoryMb() : body.memoryMb();
         if (resourcesChanged) {
-            validateResources(usage, s, cpuLimit, memoryMb);
+            validateResources(s, cpuLimit, memoryMb);
         }
         boolean autoDeploy = body.autoDeploy() == null ? s.autoDeploy() : body.autoDeploy();
         String webhookSecret = s.webhookSecret();
@@ -509,34 +504,33 @@ public class ServiceController {
                         "no free host TCP ports in range " + min + "-" + max));
     }
 
-    private static void validateResources(dev.dp.platform.identity.AuthService.Usage usage,
-                                          ServiceEntity existing, double cpuLimit, int memoryMb) {
+    private void validateResources(ServiceEntity existing, double cpuLimit, int memoryMb) {
         if (Double.isNaN(cpuLimit) || Double.isInfinite(cpuLimit) || cpuLimit < 0.1) {
             throw ApiException.badRequest("cpuLimit must be at least 0.1");
         }
         if (memoryMb < 128) {
             throw ApiException.badRequest("memoryMb must be at least 128");
         }
-        if (cpuLimit > usage.serviceCpuLimit() + 1e-9) {
-            throw ApiException.conflict("service CPU limit is " + usage.serviceCpuLimit()
-                    + " on the " + usage.planName() + " plan");
+        // Runtime sizing protects the host; it is not a billing/plan entitlement.
+        if (cpuLimit > props.hostCpuBudget() + 1e-9) {
+            throw ApiException.conflict("service CPU limit exceeds the platform host budget ("
+                    + props.hostCpuBudget() + " vCPU)");
         }
-        if (memoryMb > usage.serviceMemoryLimitMb()) {
-            throw ApiException.conflict("service memory limit is " + usage.serviceMemoryLimitMb()
-                    + " MB on the " + usage.planName() + " plan");
+        if (memoryMb > props.hostMemoryBudgetMb()) {
+            throw ApiException.conflict("service memory exceeds the platform host budget ("
+                    + props.hostMemoryBudgetMb() + " MB)");
         }
-
         double currentCpu = existing == null ? 0 : existing.cpuLimit();
         int currentMemory = existing == null ? 0 : existing.memoryMb();
-        double nextCpu = usage.cpuUsed() - currentCpu + cpuLimit;
-        int nextMemory = usage.memoryUsedMb() - currentMemory + memoryMb;
-        if (nextCpu > usage.cpuLimit() + 1e-9) {
-            throw ApiException.conflict("workspace CPU limit reached (" + usage.cpuLimit()
-                    + " vCPU on the " + usage.planName() + " plan)");
+        double nextCpu = repo.sumAllCpu() - currentCpu + cpuLimit;
+        int nextMemory = repo.sumAllMemoryMb() - currentMemory + memoryMb;
+        if (nextCpu > props.hostCpuBudget() + 1e-9) {
+            throw ApiException.conflict("platform CPU capacity is fully allocated ("
+                    + props.hostCpuBudget() + " vCPU host budget). Resize or remove a service to continue.");
         }
-        if (nextMemory > usage.memoryLimitMb()) {
-            throw ApiException.conflict("workspace memory limit reached (" + usage.memoryLimitMb()
-                    + " MB on the " + usage.planName() + " plan)");
+        if (nextMemory > props.hostMemoryBudgetMb()) {
+            throw ApiException.conflict("platform memory capacity is fully allocated ("
+                    + props.hostMemoryBudgetMb() + " MB host budget). Resize or remove a service to continue.");
         }
     }
 

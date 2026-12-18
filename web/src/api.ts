@@ -96,10 +96,7 @@ export type CustomPlanInfo = {
   status: 'active' | 'past_due' | 'canceled' | string;
   projectLimit: number;
   serviceLimit: number;
-  teamCpuLimit: number;
-  teamMemoryLimitMb: number;
-  serviceCpuLimit: number;
-  serviceMemoryLimitMb: number;
+  bandwidthLimitBytes: number;
   domainLimit: number;
   contractStart?: string | null;
   contractEnd?: string | null;
@@ -114,12 +111,10 @@ export type Usage = {
   deployments: number;
   projectLimit: number;
   serviceLimit: number;
-  cpuUsed: number;
-  cpuLimit: number;
-  memoryUsedMb: number;
-  memoryLimitMb: number;
-  serviceCpuLimit: number;
-  serviceMemoryLimitMb: number;
+  bandwidthUsedBytes: number;
+  bandwidthLimitBytes: number;
+  bandwidthResetAt: string;
+  bandwidthBlocked: boolean;
   domainLimit: number;
   customPlan?: CustomPlanInfo | null;
 };
@@ -132,8 +127,7 @@ export type Plan = {
   yearlyUsdPriceMinor: number;
   projectLimit: number;
   serviceLimit: number;
-  cpuLimit: number;
-  memoryMb: number;
+  bandwidthLimitBytes: number;
   domainLimit: number;
   available: boolean;
   yearlyAvailable: boolean;
@@ -153,6 +147,7 @@ export type Billing = {
   accountTrialEndsAt?: string | null;
   cancelAtPeriodEnd: boolean;
   suspended: boolean;
+  bandwidthBlocked: boolean;
   hasSubscription: boolean;
   provider: string;
   plans: Plan[];

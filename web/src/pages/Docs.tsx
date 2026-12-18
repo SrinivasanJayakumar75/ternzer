@@ -18,14 +18,19 @@ const SECTIONS = [
       <>
         <p>
           You need a Ternzer account and a workspace. Sign in at the console, or ask a workspace
-          owner to add you as a member. Your plan controls how many projects, services, CPU, RAM,
-          and domains you can use.
+          owner to add you as a member. Your plan controls projects, services, monthly outbound
+          bandwidth, and custom domains.
         </p>
         <ul>
-          <li>Free: 3 projects, 5 services, 0.5 vCPU, 1 GB RAM, 1 domain.</li>
-          <li>Hobby: 10 projects, 10 services, 1 vCPU, 2 GB RAM, 3 domains.</li>
-          <li>Pro: 100 projects, 40 services, 4 vCPU, 8 GB RAM, 20 domains.</li>
+          <li>Free: 3 projects, 3 services, 1 GB bandwidth/month, 1 domain.</li>
+          <li>Hobby: 10 projects, 7 services, 7 GB bandwidth/month, 3 domains.</li>
+          <li>Pro: 100 projects, 30 services, 25 GB bandwidth/month, 20 domains.</li>
         </ul>
+        <p>
+          Bandwidth resets on the 1st of each month (UTC). If a workspace reaches its monthly
+          bandwidth cap, services pause until the reset or a plan upgrade. CPU and memory are
+          platform runtime controls, not billing-plan limits.
+        </p>
       </>
     ),
   },

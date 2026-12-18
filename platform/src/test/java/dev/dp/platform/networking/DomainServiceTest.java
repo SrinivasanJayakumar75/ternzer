@@ -22,7 +22,7 @@ class DomainServiceTest {
         return new DpProperties("", "", "", appsDomain, "", "", "", "", 0, 0, 0, 0, 2048, 2.0, 1, "local", "", "local", false, "", ingressIp,
                 false, true, "", "", "", "web", false, "le", "test", 10, 15,
                 new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
-                30000, 30999, "0.0.0.0", "", "", "", "", "", "");
+                30000, 30999, "0.0.0.0", "", "", "", "", "", "", 0.5, 512, 8.0, 8192);
     }
 
     private static DnsResolver dns(Map<String, List<String>> records) {

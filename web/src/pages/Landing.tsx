@@ -8,8 +8,8 @@ import { billedNote, OUTSIDE_INDIA_NOTE, priceLabel } from '../currency';
 import '../marketing.css';
 
 const HOBBY_FEATURES = [
-  '10 projects and 10 services',
-  '1 vCPU and 2 GB RAM total',
+  '10 projects and 7 services',
+  '7 GB monthly bandwidth',
   '3 custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
@@ -17,8 +17,8 @@ const HOBBY_FEATURES = [
 ];
 
 const PRO_FEATURES = [
-  '100 projects and 40 services',
-  '4 vCPU and 8 GB RAM total',
+  '100 projects and 30 services',
+  '25 GB monthly bandwidth',
   '20 custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
@@ -396,9 +396,9 @@ export default function Landing() {
             <span className="mk-kicker">Simple pricing</span>
             <h2>Start with a trial. Then pick a plan.</h2>
             <p>
-              New workspaces get 7 days and up to 2 services. After that, choose Hobby, Pro, or a
-              custom plan with higher limits and invoice billing. Monthly and yearly billing are
-              available.
+              New workspaces get 7 days and up to 3 services with 1 GB bandwidth. After that, choose
+              Hobby, Pro, or a custom plan with higher limits and invoice billing. Monthly and yearly
+              billing are available.
             </p>
           </div>
 
@@ -485,6 +485,15 @@ export default function Landing() {
               <p>
                 Every deployment is immutable and numbered. Ternzer health-checks the new container
                 before switching traffic, and keeps previous releases ready to roll back.
+              </p>
+            </details>
+            <details>
+              <summary>How does monthly bandwidth work?</summary>
+              <p>
+                Hobby includes 7 GB and Pro includes 25 GB of outbound bandwidth each calendar month
+                (UTC), resetting on the 1st. Free and trial workspaces include 1 GB. If a workspace
+                reaches its cap, services pause until the next monthly reset or a plan upgrade. There
+                are no metered overage charges.
               </p>
             </details>
             <details>

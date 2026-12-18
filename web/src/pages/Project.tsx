@@ -18,6 +18,7 @@ import {
   toast,
   Usage,
 } from '../api';
+import { formatBandwidth } from '../bandwidth';
 import { Icon } from '../components/Icon';
 import { LogDrawer } from '../components/LogDrawer';
 import { Modal } from '../components/Modal';
@@ -199,9 +200,10 @@ export default function Project() {
 
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <span className="note">
-          {data.services.length} service{data.services.length === 1 ? '' : 's'} · {usage.services}/{usage.serviceLimit}{' '}
-          used on the {usage.planName} plan · {usage.cpuUsed}/{usage.cpuLimit} vCPU ·{' '}
-          {usage.memoryUsedMb}/{usage.memoryLimitMb} MB RAM
+          {data.services.length} service{data.services.length === 1 ? '' : 's'} / {usage.services}/
+          {usage.serviceLimit} used on the {usage.planName} plan /{' '}
+          {formatBandwidth(usage.bandwidthUsedBytes)} of {formatBandwidth(usage.bandwidthLimitBytes)}{' '}
+          monthly bandwidth
         </span>
         <span className="note">Deployments update automatically</span>
       </div>
@@ -382,8 +384,8 @@ function CreateServiceModal({
   const [startCommand, setStartCommand] = useState('');
   const [port, setPort] = useState('');
   const [healthcheckPath, setHealthcheckPath] = useState('/');
-  const [cpuLimit, setCpuLimit] = useState(String(Math.min(1, usage.serviceCpuLimit)));
-  const [memoryMb, setMemoryMb] = useState(String(Math.min(512, usage.serviceMemoryLimitMb)));
+  const [cpuLimit, setCpuLimit] = useState('0.5');
+  const [memoryMb, setMemoryMb] = useState('512');
   const [envText, setEnvText] = useState('');
   const [databaseEngine, setDatabaseEngine] = useState<'POSTGRES' | 'MYSQL' | 'REDIS'>('POSTGRES');
   const [databaseName, setDatabaseName] = useState('app');
@@ -947,11 +949,10 @@ function CreateServiceModal({
                 type="number"
                 step="0.1"
                 min="0.1"
-                max={usage.serviceCpuLimit}
                 value={cpuLimit}
                 onChange={(e) => setCpuLimit(e.target.value)}
               />
-              <span className="field-hint">Max {usage.serviceCpuLimit} vCPU on {usage.planName}.</span>
+              <span className="field-hint">Runtime sizing; not tied to your billing plan.</span>
             </div>
             <div className="field" style={{ flex: 1 }}>
               <label>Memory (MB)</label>
@@ -960,11 +961,10 @@ function CreateServiceModal({
                 type="number"
                 step="64"
                 min="128"
-                max={usage.serviceMemoryLimitMb}
                 value={memoryMb}
                 onChange={(e) => setMemoryMb(e.target.value)}
               />
-              <span className="field-hint">Max {usage.serviceMemoryLimitMb} MB on {usage.planName}.</span>
+              <span className="field-hint">Runtime sizing; protected by the host capacity budget.</span>
             </div>
           </div>
         )}
@@ -1899,7 +1899,6 @@ function ServicePanel({
                 type="number"
                 step="0.1"
                 min="0.1"
-                max={usage.serviceCpuLimit}
                 value={settings.cpuLimit}
                 onChange={(e) => setSettings({ ...settings, cpuLimit: e.target.value })}
               />
@@ -1911,7 +1910,6 @@ function ServicePanel({
                 type="number"
                 step="64"
                 min="128"
-                max={usage.serviceMemoryLimitMb}
                 value={settings.memoryMb}
                 onChange={(e) => setSettings({ ...settings, memoryMb: e.target.value })}
               />
@@ -1919,8 +1917,8 @@ function ServicePanel({
           </div>
 
           <div className="note" style={{ marginTop: -6, marginBottom: 16 }}>
-            Plan caps: {usage.serviceCpuLimit} vCPU and {usage.serviceMemoryLimitMb} MB per service;
-            workspace total {usage.cpuLimit} vCPU and {usage.memoryLimitMb} MB.
+            Runtime sizing is protected by the platform host capacity budget and is not tied to your
+            billing plan.
           </div>
 
           <div className="row" style={{ marginBottom: 16 }}>

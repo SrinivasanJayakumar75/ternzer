@@ -29,7 +29,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | Teams, memberships (`OWNER` / `ADMIN` / `MEMBER`), team switcher | ✅ |
 | Per-team API tokens, revocation, last-used tracking | ✅ |
 | Multi-tenant isolation: every resource is scoped by team | ✅ |
-| Fixed plan caps with workspace CPU/RAM enforcement (Free, Hobby, Pro) | ✅ |
+| Fixed plan caps by projects, services, monthly bandwidth and domains (Free, Hobby, Pro) | ✅ |
 | Polar billing: Hobby ?385/month and Pro ?1,795/month, app-managed 7-day trial | ? |
 | Modern light landing page with product preview, pricing, FAQ and trial CTA | ✅ |
 | React dashboard: projects, services, deployments, variables, domains, logs | ✅ |
@@ -59,7 +59,7 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 | Deployment failure reasons shown inline + in the log drawer | ✅ |
 | Automatic container port detection from image `EXPOSE` | ✅ |
 | Editable port / health path / CPU / memory after creation | ✅ |
-| CPU/RAM allocation while creating a service | ✅ |
+| Runtime CPU/memory sizing guard (not a plan/billing limit) | ✅ |
 | Health-gated **zero-downtime** cutover | ✅ |
 | Automatic hostnames (`*.apps.localhost` locally) | ✅ |
 | Custom domains, DNS records, live DNS checks, TXT verification, apex-domain A records | ✅ |
@@ -377,6 +377,8 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_BUILD_CONCURRENCY` | `1` | Maximum simultaneous builds |
 | `DP_BUILD_CACHE_MB` | `10240` | BuildKit cache garbage-collection target |
 | `DP_RUNTIME_MODE` | `local` | `remote` uses a separate Docker host over TLS |
+| `DP_SERVICE_CPU_LIMIT` / `DP_SERVICE_MEMORY_MB` | `0.5` / `512` | Default runtime sizing for a new service (not a plan limit) |
+| `DP_HOST_CPU_BUDGET` / `DP_HOST_MEMORY_BUDGET_MB` | `8.0` / `8192` | Host-wide runtime guard across all services; requests exceeding it are rejected |
 | `DOCKER_HOST` / `DOCKER_TLS_VERIFY` | — | Remote Docker endpoint for `DP_RUNTIME_MODE=remote` |
 | `DP_WORKER_ENABLED` | `true` | `false` on API-only instances |
 | `DP_ENV` | `development` | Set to `production` for startup security checks |
@@ -418,18 +420,20 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 
 The launch pricing is deliberately flat so a single VPS cannot be oversold by one team:
 
-| Plan | Price | Projects | Services | Workspace cap | Per-service cap |
+| Plan | Price | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|---|
-| Free | ₹0 | 3 | 5 | 0.5 vCPU / 1 GB | 0.25 vCPU / 512 MB |
-| Hobby | ₹385/month or ₹4,620/year | 10 | 10 | 1 vCPU / 2 GB | 0.5 vCPU / 1 GB |
-| Pro | ₹1,795/month or ₹21,540/year | 100 | 40 | 4 vCPU / 8 GB | 2 vCPU / 4 GB |
+| Free | ₹0 | 3 | 3 | 1 GB | 1 |
+| Free trial | ₹0 for 7 days | 1 | 3 | 1 GB | 1 |
+| Hobby | ₹385/month or ₹4,620/year | 10 | 7 | 7 GB | 3 |
+| Pro | ₹1,795/month or ₹21,540/year | 100 | 30 | 25 GB | 20 |
 
-New workspaces get a **7-day trial** with **1 project, 2 services, 0.5 vCPU, 1 GB RAM, and 1 domain**. When the trial ends, services stop until the workspace subscribes. Paid plans are billed monthly or yearly from the day of subscription; there is no second trial. Workspace CPU/RAM caps are enforced when a
-service is created or resized; the per-service cap prevents one container from consuming the
-whole workspace. Polar is the merchant of record. Indian customers are charged INR; other
-countries fall back to the product's USD price, selected by Polar from the customer IP.
-Custom plans for dedicated capacity or invoice billing are handled by contact, not
-self-serve checkout.
+New workspaces get a **7-day trial** with **1 project, 3 services, 1 GB bandwidth/month, and 1 domain**. When the trial ends, services stop until the workspace subscribes. Paid plans are billed monthly or yearly from the day of subscription; there is no second trial.
+
+Bandwidth is outbound traffic from running service containers, measured from Docker network TX counters on the worker. It resets at 00:00 UTC on the 1st of each calendar month and applies to both monthly and yearly subscriptions. There are no metered overage charges: reaching the cap blocks the workspace (`teams.bandwidth_blocked_at`), stops its services, and automatically resumes them after the reset or a plan upgrade with more bandwidth. Usage is approximate platform-level accounting, not proxy/CDN-grade billing.
+
+CPU and RAM are **not plan limits**. Plans differ only by projects, services, bandwidth, and domains. Runtime sizing is protected on the host: new services default to `0.5 vCPU / 512 MB`, and total allocations across all services must fit `DP_HOST_CPU_BUDGET` / `DP_HOST_MEMORY_BUDGET_MB` so a workspace cannot exhaust the VPS.
+
+Polar is the merchant of record. Indian customers are charged INR; other countries fall back to the product's USD price, selected by Polar from the customer IP. Custom plans for higher limits and invoice billing are handled by contact, not self-serve checkout.
 
 1. Create an organization access token in Polar with product and webhook write scopes.
 2. Put it in `.env` as `DP_POLAR_ACCESS_TOKEN`, then run:
@@ -484,10 +488,7 @@ scripts/custom-plan.sh set <team-id> '{
   "billingInterval": "month",
   "projectLimit": 50,
   "serviceLimit": 50,
-  "teamCpuLimit": 8,
-  "teamMemoryLimitMb": 16384,
-  "serviceCpuLimit": 4,
-  "serviceMemoryLimitMb": 8192,
+  "bandwidthLimitBytes": 107374182400,
   "domainLimit": 25,
   "contractStart": "2026-12-16",
   "contractEnd": "2027-03-31",
@@ -498,19 +499,21 @@ scripts/custom-plan.sh set <team-id> '{
 
 - `priceMinor` is in the smallest currency unit (paise for INR, cents for USD).
 - `currency` is `inr` or `usd`; `billingInterval` is `month` or `year`.
+- `bandwidthLimitBytes` is the monthly outbound bandwidth cap in bytes (default 25 GiB when omitted).
+  For example, `107374182400` = 100 GiB and `26843545600` = 25 GiB.
 - `status` is optional: `active` (default), `past_due`, or `canceled`.
-- `serviceCpuLimit <= teamCpuLimit` and `serviceMemoryLimitMb <= teamMemoryLimitMb`.
 - `scripts/custom-plan.sh suspend <team-id>` stops the workspace while keeping its plan;
   `resume <team-id>` restarts it. `remove <team-id>` deletes the custom plan and returns the
   workspace to Free. Lowering limits does not resize existing services; creating a service
-  or resizing a service beyond the per-service or workspace caps is rejected.
+  beyond the service or project cap is rejected.
 
 The customer's Billing page shows the custom plan price, billing interval, contract dates,
-invoice details and hard caps instead of Polar checkout. The Usage page shows the same
-usage-vs-limit bars as Hobby/Pro, marked as flat-rate (usage does not alter the invoice).
-Polar checkout, portal and webhooks are ignored for custom-plan teams. Only projects,
-services, CPU, RAM and custom domains are enforced; storage/egress quotas are not yet
-implemented, so do not promise them in a custom contract.
+invoice details and hard caps instead of Polar checkout. The Usage page shows projects,
+services, and monthly bandwidth usage against the custom limits, marked as flat-rate (usage
+does not alter the invoice). Polar checkout, portal and webhooks are ignored for custom-plan
+teams. Projects, services, monthly bandwidth and custom domains are enforced; object-storage
+quotas, build-minute caps and managed database backup storage quotas are not yet implemented,
+so do not promise them in a custom contract.
 
 ## Domains and DNS
 

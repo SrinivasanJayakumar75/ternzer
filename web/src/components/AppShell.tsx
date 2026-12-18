@@ -100,8 +100,10 @@ export function AppShell() {
   const trialDaysLeft = trialEnd
     ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86_400_000))
     : null;
-  const showTrialBanner = billing?.plan === 'trial' && !billing.suspended && trialDaysLeft !== null;
-  const showSuspendedBanner = !!billing?.suspended;
+  const showBandwidthBanner = !!billing?.bandwidthBlocked;
+  const showTrialBanner =
+    billing?.plan === 'trial' && !billing.suspended && !showBandwidthBanner && trialDaysLeft !== null;
+  const showSuspendedBanner = !!billing?.suspended && !showBandwidthBanner;
   const initials = (me?.user.name || me?.user.email || '?')
     .split(/[\s@._-]+/)
     .filter(Boolean)
@@ -214,7 +216,7 @@ export function AppShell() {
               <div>
                 <span className="aws-plan-label">{planLabel} plan</span>
                 <b>{team?.plan === 'free' ? 'Upgrade for more room' : 'Workspace capacity'}</b>
-                <em>{team?.plan === 'free' ? 'Projects, services, CPU, RAM' : 'Limits and invoices'}</em>
+                <em>{team?.plan === 'free' ? 'Projects, services, bandwidth' : 'Limits and invoices'}</em>
               </div>
               <span className="aws-plan-link">View plan →</span>
             </Link>
@@ -272,7 +274,7 @@ export function AppShell() {
                 <div>
                   <span className="aws-plan-label">{planLabel} plan</span>
                   <b>{team?.plan === 'free' ? 'Upgrade for more room' : 'Workspace capacity'}</b>
-                  <em>{team?.plan === 'free' ? 'Projects, services, CPU, RAM' : 'Limits and invoices'}</em>
+                  <em>{team?.plan === 'free' ? 'Projects, services, bandwidth' : 'Limits and invoices'}</em>
                 </div>
                 <span className="aws-plan-link">View plan →</span>
               </Link>
@@ -313,14 +315,18 @@ export function AppShell() {
             </div>
           </div>
 
-          {(showTrialBanner || showSuspendedBanner) && (
-            <div className={`trial-banner${showSuspendedBanner ? ' trial-banner-urgent' : ''}`}>
+          {(showTrialBanner || showSuspendedBanner || showBandwidthBanner) && (
+            <div className={`trial-banner${showSuspendedBanner || showBandwidthBanner ? ' trial-banner-urgent' : ''}`}>
               <span>
-                {showSuspendedBanner
-                  ? 'Your free trial has ended. Subscribe to restart your services.'
-                  : `Free trial: ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left. You can run up to 2 services.`}
+                {showBandwidthBanner
+                  ? 'Monthly bandwidth limit reached. Services are paused until the next monthly reset or a plan upgrade.'
+                  : showSuspendedBanner
+                    ? 'Your free trial has ended. Subscribe to restart your services.'
+                    : `Free trial: ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left. You can run up to 3 services with 1 GB bandwidth.`}
               </span>
-              <Link to="/billing">{showSuspendedBanner ? 'Subscribe now' : 'View plans'}</Link>
+              <Link to="/billing">
+                {showBandwidthBanner ? 'Upgrade plan' : showSuspendedBanner ? 'Subscribe now' : 'View plans'}
+              </Link>
             </div>
           )}
 

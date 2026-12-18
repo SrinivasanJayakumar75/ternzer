@@ -15,6 +15,7 @@ Docker socket.
 - Ports `22`, `80`, and `443` reachable. Add TCP service ports only if you intentionally
   publish databases or raw TCP services.
 - Recommended minimum: 2 vCPU, 4 GB RAM, 60 GB SSD. Use 4 vCPU / 8 GB for heavier builds.
+- Runtime sizing guard defaults: `DP_SERVICE_CPU_LIMIT=0.5`, `DP_SERVICE_MEMORY_MB=512`, `DP_HOST_CPU_BUDGET=8.0`, `DP_HOST_MEMORY_BUDGET_MB=8192`. These are platform safety limits, not billing-plan limits; set the host budgets to match your VPS capacity.
 - Optional integrations:
   - Google OAuth client ID and secret
   - GitHub OAuth app
@@ -499,12 +500,14 @@ and save. The same page can suspend, resume, or remove the custom plan. The scri
 useful for automation and does the same thing.
 
 Use `scripts/custom-plan.sh set <team-id> '<json>'` with the negotiated name, `priceMinor`,
-`currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), hard limits, contract dates,
-`nextInvoiceAt`, and `invoiceNote`. The API validates limits, stores the plan, assigns
+`currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), project/service/domain limits,
+`bandwidthLimitBytes`, contract dates, `nextInvoiceAt`, and `invoiceNote`. The API validates
+limits, stores the plan, assigns
 `teams.plan='custom'`, resumes a suspended workspace, and writes an audit event. `suspend`,
 `resume`, and `remove` are in the same script. See README "Custom plans (invoice customers)"
-for a full JSON example and current enforcement scope (projects, services, CPU, RAM, domains;
-no storage or egress quotas yet).
+for a full JSON example and current enforcement scope (projects, services, monthly outbound
+bandwidth, domains; object storage quotas and managed database backup storage are not yet
+enforced).
 
 ## Troubleshooting
 

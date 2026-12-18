@@ -10,10 +10,7 @@ type FormState = {
   status: string;
   projectLimit: string;
   serviceLimit: string;
-  teamCpuLimit: string;
-  teamMemoryLimitMb: string;
-  serviceCpuLimit: string;
-  serviceMemoryLimitMb: string;
+  bandwidthGb: string;
   domainLimit: string;
   contractStart: string;
   contractEnd: string;
@@ -28,11 +25,8 @@ const DEFAULT_FORM: FormState = {
   billingInterval: 'month',
   status: 'active',
   projectLimit: '100',
-  serviceLimit: '40',
-  teamCpuLimit: '4',
-  teamMemoryLimitMb: '8192',
-  serviceCpuLimit: '2',
-  serviceMemoryLimitMb: '4096',
+  serviceLimit: '30',
+  bandwidthGb: '25',
   domainLimit: '20',
   contractStart: '',
   contractEnd: '',
@@ -60,10 +54,7 @@ function fromView(view: CustomPlanInfo): FormState {
     status: view.status,
     projectLimit: String(view.projectLimit),
     serviceLimit: String(view.serviceLimit),
-    teamCpuLimit: String(view.teamCpuLimit),
-    teamMemoryLimitMb: String(view.teamMemoryLimitMb),
-    serviceCpuLimit: String(view.serviceCpuLimit),
-    serviceMemoryLimitMb: String(view.serviceMemoryLimitMb),
+    bandwidthGb: String(Number((view.bandwidthLimitBytes / (1024 * 1024 * 1024)).toFixed(2))),
     domainLimit: String(view.domainLimit),
     contractStart: view.contractStart ?? '',
     contractEnd: view.contractEnd ?? '',
@@ -82,10 +73,8 @@ function toPayload(form: FormState): Record<string, unknown> {
     status: form.status,
     projectLimit: num(form.projectLimit),
     serviceLimit: num(form.serviceLimit),
-    teamCpuLimit: num(form.teamCpuLimit),
-    teamMemoryLimitMb: num(form.teamMemoryLimitMb),
-    serviceCpuLimit: num(form.serviceCpuLimit),
-    serviceMemoryLimitMb: num(form.serviceMemoryLimitMb),
+    bandwidthLimitBytes:
+      form.bandwidthGb.trim() === '' ? null : Math.round(Number(form.bandwidthGb) * 1024 * 1024 * 1024),
     domainLimit: num(form.domainLimit),
     contractStart: form.contractStart || null,
     contractEnd: form.contractEnd || null,
@@ -515,52 +504,19 @@ export default function Admin() {
                 />
               </div>
               <div className="field">
-                <label>Workspace CPU limit (vCPU)</label>
-                <input
-                  className="input"
-                  required
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  value={form.teamCpuLimit}
-                  onChange={(e) => update('teamCpuLimit', e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Workspace RAM limit (MB)</label>
+                <label>Monthly bandwidth (GB)</label>
                 <input
                   className="input"
                   required
                   type="number"
                   min={1}
-                  step={1}
-                  value={form.teamMemoryLimitMb}
-                  onChange={(e) => update('teamMemoryLimitMb', e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Per-service CPU limit (vCPU)</label>
-                <input
-                  className="input"
-                  required
-                  type="number"
-                  min={0.01}
+                  max={10000}
                   step={0.01}
-                  value={form.serviceCpuLimit}
-                  onChange={(e) => update('serviceCpuLimit', e.target.value)}
+                  placeholder="25"
+                  value={form.bandwidthGb}
+                  onChange={(e) => update('bandwidthGb', e.target.value)}
                 />
-              </div>
-              <div className="field">
-                <label>Per-service RAM limit (MB)</label>
-                <input
-                  className="input"
-                  required
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={form.serviceMemoryLimitMb}
-                  onChange={(e) => update('serviceMemoryLimitMb', e.target.value)}
-                />
+                <div className="field-hint">Outbound traffic per calendar month (UTC), e.g. 25 = 25 GB.</div>
               </div>
               <div className="field">
                 <label>Contract start</label>
@@ -609,7 +565,7 @@ export default function Admin() {
               </button>
               <span className="note">
                 Saving assigns the workspace to the custom invoice plan and resumes it if it was
-                suspended. Per-service limits cannot exceed workspace limits.
+                suspended. Plans differ by projects, services, monthly bandwidth, and domains.
               </span>
             </div>
           </form>

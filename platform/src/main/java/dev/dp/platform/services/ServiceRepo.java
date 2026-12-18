@@ -167,6 +167,16 @@ public class ServiceRepo {
         return jdbc.sql("select * from services order by created_at").query(SERVICE).list();
     }
 
+    public double sumAllCpu() {
+        return jdbc.sql("select coalesce(sum(greatest(cpu_limit, 0.1)), 0) from services")
+                .query(Double.class).single();
+    }
+
+    public int sumAllMemoryMb() {
+        return jdbc.sql("select coalesce(sum(memory_mb), 0) from services")
+                .query(Integer.class).single();
+    }
+
     public ServiceEntity update(ServiceEntity s) {
         return jdbc.sql("""
                         update services set name = :name, is_private = :private, image_ref = :image,
@@ -215,6 +225,7 @@ public class ServiceRepo {
                           and s.cron_next_run_at is not null
                           and s.cron_next_run_at <= :now
                           and t.suspended_at is null
+                          and t.bandwidth_blocked_at is null
                         order by s.cron_next_run_at
                         """)
                 .param("now", java.sql.Timestamp.from(now))

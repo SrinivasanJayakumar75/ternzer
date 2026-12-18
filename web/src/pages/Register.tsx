@@ -63,7 +63,8 @@ export default function Register() {
           <>
             {paidPlan && (
               <div className="alert" style={{ marginBottom: 14 }}>
-                Your workspace starts with a 7-day trial and up to 2 services. You can subscribe to{' '}
+                Your workspace starts with a 7-day trial, up to 3 services, and 1 GB monthly
+                bandwidth. You can subscribe to{' '}
                 {paidPlan === 'hobby' ? 'Hobby' : 'Pro'} monthly or yearly after the trial.
               </div>
             )}

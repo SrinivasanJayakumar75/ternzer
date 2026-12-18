@@ -22,7 +22,7 @@ public class InstanceRepo {
             rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("updated_at").toInstant());
 
-    public record ServingInstance(UUID instanceId, UUID deploymentId, UUID serviceId,
+    public record ServingInstance(UUID instanceId, UUID deploymentId, UUID serviceId, UUID teamId,
                                   String containerId, String containerName) {
     }
 
@@ -65,13 +65,14 @@ public class InstanceRepo {
                         where d.status = 'ACTIVE'
                           and i.state in ('RUNNING', 'CRASHED')
                           and t.suspended_at is null
+                          and t.bandwidth_blocked_at is null
                         """)
                 .query(M).list();
     }
 
     public List<ServingInstance> listServingWithService() {
         return jdbc.sql("""
-                        select i.id, i.deployment_id, d.service_id, i.container_id, i.container_name
+                        select i.id, i.deployment_id, d.service_id, p.team_id, i.container_id, i.container_name
                         from instances i
                         join deployments d on d.id = i.deployment_id
                         join services s on s.id = d.service_id
@@ -81,11 +82,13 @@ public class InstanceRepo {
                         where d.status = 'ACTIVE'
                           and i.state in ('RUNNING', 'CRASHED')
                           and t.suspended_at is null
+                          and t.bandwidth_blocked_at is null
                         """)
                 .query((rs, i) -> new ServingInstance(
                         rs.getObject("id", UUID.class),
                         rs.getObject("deployment_id", UUID.class),
                         rs.getObject("service_id", UUID.class),
+                        rs.getObject("team_id", UUID.class),
                         rs.getString("container_id"),
                         rs.getString("container_name")))
                 .list();

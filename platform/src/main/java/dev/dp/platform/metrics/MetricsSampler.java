@@ -1,5 +1,6 @@
 package dev.dp.platform.metrics;
 
+import dev.dp.platform.billing.BandwidthService;
 import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.deployments.InstanceRepo;
 import dev.dp.platform.runtime.ContainerStats;
@@ -22,14 +23,16 @@ public class MetricsSampler {
     private final InstanceRepo instances;
     private final MetricRepo metrics;
     private final AlertService alerts;
+    private final BandwidthService bandwidth;
     private final DpProperties props;
 
     public MetricsSampler(Runtime runtime, InstanceRepo instances, MetricRepo metrics,
-                          AlertService alerts, DpProperties props) {
+                          AlertService alerts, BandwidthService bandwidth, DpProperties props) {
         this.runtime = runtime;
         this.instances = instances;
         this.metrics = metrics;
         this.alerts = alerts;
+        this.bandwidth = bandwidth;
         this.props = props;
     }
 
@@ -46,6 +49,8 @@ public class MetricsSampler {
                         stats.cpuPercent(), stats.memoryBytes(), stats.memoryLimitBytes(),
                         stats.netRxBytes(), stats.netTxBytes(),
                         stats.blockReadBytes(), stats.blockWriteBytes(), stats.pids()));
+                bandwidth.recordSample(instance.teamId(), instance.serviceId(),
+                        instance.containerId(), stats.netTxBytes());
                 alerts.evaluate(instance.serviceId(), stats);
             } catch (Exception e) {
                 log.debug("metric sample failed for {}: {}", instance.containerName(), e.getMessage());

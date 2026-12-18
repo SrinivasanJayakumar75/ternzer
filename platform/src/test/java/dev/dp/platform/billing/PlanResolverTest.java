@@ -19,10 +19,11 @@ class PlanResolverTest {
         CustomPlanRepo repo = mock(CustomPlanRepo.class);
         PlanResolver resolver = new PlanResolver(repo);
         UUID teamId = UUID.randomUUID();
-        Team team = new Team(teamId, "Acme", "custom", Instant.now(), null, null, true, null);
+        Team team = new Team(teamId, "Acme", "custom", Instant.now(), null, null, true, null, null);
+        long bandwidth = 100L * PlanLimits.BYTES_PER_GB;
         CustomPlan custom = new CustomPlan(
                 teamId, "Growth", 5_000_000L, "inr", "month",
-                50, 50, 8.0, 16_384, 4.0, 8_192, 25,
+                50, 50, bandwidth, 25,
                 "active", LocalDate.of(2026, 12, 16), LocalDate.of(2027, 3, 31),
                 Instant.parse("2027-01-01T00:00:00Z"), "Invoice #001",
                 Instant.now(), Instant.now());
@@ -35,10 +36,7 @@ class PlanResolverTest {
         assertThat(resolved.limits().name()).isEqualTo("Growth");
         assertThat(resolved.limits().projectLimit()).isEqualTo(50);
         assertThat(resolved.limits().serviceLimit()).isEqualTo(50);
-        assertThat(resolved.limits().teamCpuLimit()).isEqualTo(8.0);
-        assertThat(resolved.limits().teamMemoryLimitMb()).isEqualTo(16_384);
-        assertThat(resolved.limits().serviceCpuLimit()).isEqualTo(4.0);
-        assertThat(resolved.limits().serviceMemoryLimitMb()).isEqualTo(8_192);
+        assertThat(resolved.limits().bandwidthLimitBytes()).isEqualTo(bandwidth);
         assertThat(resolved.limits().domainLimit()).isEqualTo(25);
         assertThat(resolved.custom().view().priceMinor()).isEqualTo(5_000_000L);
     }
@@ -48,7 +46,7 @@ class PlanResolverTest {
         CustomPlanRepo repo = mock(CustomPlanRepo.class);
         PlanResolver resolver = new PlanResolver(repo);
         UUID teamId = UUID.randomUUID();
-        Team team = new Team(teamId, "Acme", "custom", Instant.now(), null, null, true, null);
+        Team team = new Team(teamId, "Acme", "custom", Instant.now(), null, null, true, null, null);
         when(repo.find(teamId)).thenReturn(Optional.empty());
 
         PlanResolver.Resolved resolved = resolver.resolve(team);
@@ -61,7 +59,7 @@ class PlanResolverTest {
     void leavesFixedCataloguePlansUnchanged() {
         CustomPlanRepo repo = mock(CustomPlanRepo.class);
         PlanResolver resolver = new PlanResolver(repo);
-        Team team = new Team(UUID.randomUUID(), "Acme", "hobby", Instant.now(), null, null, true, null);
+        Team team = new Team(UUID.randomUUID(), "Acme", "hobby", Instant.now(), null, null, true, null, null);
 
         PlanResolver.Resolved resolved = resolver.resolve(team);
 

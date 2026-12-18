@@ -70,10 +70,22 @@ public class TrialService {
         stopTeamServices(teamId);
     }
 
+    /** Blocks a workspace that reached its monthly bandwidth cap without changing its plan. */
+    public void suspendBandwidth(UUID teamId) {
+        authRepo.blockBandwidth(teamId);
+        stopTeamServices(teamId);
+    }
+
+    /** Clears a bandwidth block and resumes the latest deployments. */
+    public void resumeBandwidth(UUID teamId) {
+        authRepo.unblockBandwidth(teamId);
+        resumeTeam(teamId);
+    }
+
     /** Clear the suspension and bring the latest deployments back after payment. */
     public void activateTeam(UUID teamId, String plan) {
         Team before = authRepo.findTeam(teamId).orElse(null);
-        boolean resume = before != null && before.suspendedAt() != null;
+        boolean resume = before != null && (before.suspendedAt() != null || before.bandwidthBlockedAt() != null);
         authRepo.activatePlan(teamId, plan);
         if (resume) resumeTeam(teamId);
     }

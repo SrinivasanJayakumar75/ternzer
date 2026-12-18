@@ -94,6 +94,11 @@ dp:
   google-client-id: ${DP_GOOGLE_CLIENT_ID:}
   google-client-secret: ${DP_GOOGLE_CLIENT_SECRET:}
   google-oauth-callback-url: ${DP_GOOGLE_OAUTH_CALLBACK_URL:}
+  # Runtime sizing is independent of billing plans. These defaults protect the host.
+  service-cpu-limit: ${DP_SERVICE_CPU_LIMIT:0.5}
+  service-memory-mb: ${DP_SERVICE_MEMORY_MB:512}
+  host-cpu-budget: ${DP_HOST_CPU_BUDGET:8.0}
+  host-memory-budget-mb: ${DP_HOST_MEMORY_BUDGET_MB:8192}
   polar:
     access-token: ${DP_POLAR_ACCESS_TOKEN:}
     product-id: ${DP_POLAR_PRODUCT_ID:}

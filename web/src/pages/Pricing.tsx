@@ -14,16 +14,16 @@ import {
 import '../marketing.css';
 
 const FREE_FEATURES = [
-  '3 projects and 5 services',
-  '0.5 vCPU and 1 GB RAM total',
+  '3 projects and 3 services',
+  '1 GB monthly bandwidth',
   '1 custom domain',
   'Push-to-deploy and live logs',
   'Health checks and rollbacks',
 ];
 
 const HOBBY_FEATURES = [
-  '10 projects and 10 services',
-  '1 vCPU and 2 GB RAM total',
+  '10 projects and 7 services',
+  '7 GB monthly bandwidth',
   '3 custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
@@ -31,8 +31,8 @@ const HOBBY_FEATURES = [
 ];
 
 const PRO_FEATURES = [
-  '100 projects and 40 services',
-  '4 vCPU and 8 GB RAM total',
+  '100 projects and 30 services',
+  '25 GB monthly bandwidth',
   '20 custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
@@ -43,14 +43,11 @@ const PRO_FEATURES = [
 
 const COMPARE = [
   { label: 'Projects', free: '3', hobby: '10', pro: '100' },
-  { label: 'Services', free: '5', hobby: '10', pro: '40' },
-  { label: 'CPU allocation', free: '0.5 vCPU', hobby: '1 vCPU', pro: '4 vCPU' },
-  { label: 'Memory allocation', free: '1 GB', hobby: '2 GB', pro: '8 GB' },
+  { label: 'Services', free: '3', hobby: '7', pro: '30' },
+  { label: 'Bandwidth per month', free: '1 GB', hobby: '7 GB', pro: '25 GB' },
   { label: 'Custom domains', free: '1', hobby: '3', pro: '20' },
-  { label: 'CPU per service', free: '0.25 vCPU', hobby: '0.5 vCPU', pro: '2 vCPU' },
-  { label: 'Memory per service', free: '512 MB', hobby: '1 GB', pro: '4 GB' },
-  { label: 'Workspace trial', free: '7 days / 2 services', hobby: '—', pro: '—' },
-  { label: 'Hard caps, no surprise bills', free: 'Yes', hobby: 'Yes', pro: 'Yes' },
+  { label: 'Workspace trial', free: '7 days / 3 services', hobby: '—', pro: '—' },
+  { label: 'Hard caps, no overage bills', free: 'Yes', hobby: 'Yes', pro: 'Yes' },
 ];
 
 const INCLUDED = [
@@ -106,8 +103,8 @@ export default function Pricing() {
             </a>
           </div>
           <div className="mk-price-note-row">
-            <span>7-day trial for new workspaces</span>
-            <span>Monthly or yearly billing</span>
+            <span>7-day trial with 3 services</span>
+            <span>Monthly bandwidth included</span>
             <span>Hard caps, no overages</span>
           </div>
         </section>
@@ -209,8 +206,8 @@ export default function Pricing() {
             <span className="mk-kicker">Side by side</span>
             <h2>Every plan, every limit.</h2>
             <p>
-              These are hard caps, not soft warnings. You will never receive a metered surprise bill
-              because a container used more CPU than expected.
+              These are hard caps, not soft warnings. Run up to your plan&apos;s services and monthly
+              bandwidth allowance without surprise metered overage bills.
             </p>
           </div>
 
@@ -273,18 +270,18 @@ export default function Pricing() {
             <details open>
               <summary>How does the 7-day trial work?</summary>
               <p>
-                New workspaces get a 7-day trial with up to 2 services. When the trial ends, the
-                services stop until you subscribe. Subscribing charges the selected plan immediately,
-                then renews monthly or yearly depending on the interval you choose. There is no
-                second trial.
+                New workspaces get a 7-day trial with up to 3 services and 1 GB of monthly bandwidth.
+                When the trial ends, the services stop until you subscribe. Subscribing charges the
+                selected plan immediately, then renews monthly or yearly depending on the interval
+                you choose. There is no second trial.
               </p>
             </details>
             <details>
               <summary>What happens when I hit a plan limit?</summary>
               <p>
-                Ternzer blocks the action that would exceed the cap and shows the current usage. It
-                does not silently allow extra CPU or memory and then bill you for it. Upgrade the plan
-                or resize services to continue.
+                Ternzer blocks the action that would exceed a project or service cap and shows the
+                current usage. If monthly bandwidth runs out, services pause until the next monthly
+                reset or a plan upgrade. There are no metered overage bills.
               </p>
             </details>
             <details>
@@ -312,8 +309,16 @@ export default function Pricing() {
             <details>
               <summary>Is there a free plan?</summary>
               <p>
-                Yes. The Free plan is always available with 3 projects, 5 services, 0.5 vCPU, 1 GB RAM,
-                and 1 custom domain.
+                Yes. The Free plan is always available with 3 projects, 3 services, 1 GB monthly
+                bandwidth, and 1 custom domain.
+              </p>
+            </details>
+            <details>
+              <summary>How does monthly bandwidth work?</summary>
+              <p>
+                Free and trial workspaces include 1 GB, Hobby includes 7 GB, and Pro includes 25 GB of
+                outbound bandwidth per calendar month (UTC). Allowances reset on the 1st. When a
+                workspace reaches its cap, services pause until the reset or a plan upgrade.
               </p>
             </details>
             <details>
@@ -337,7 +342,7 @@ export default function Pricing() {
               <span className="mk-kicker mk-kicker-dark">Pick a plan, keep your evenings</span>
               <h2>Start with a trial. Grow when you need to.</h2>
               <p>
-                New workspaces get 7 days and up to 2 services. Subscriptions are monthly or yearly.
+                New workspaces get 7 days and up to 3 services. Subscriptions are monthly or yearly.
               </p>
             </div>
             <ConsoleLink className="mk-btn mk-btn-warm mk-btn-lg" to={me ? '/billing' : '/register?plan=hobby'}>

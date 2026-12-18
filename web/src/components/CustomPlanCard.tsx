@@ -1,6 +1,6 @@
 const CUSTOM_FEATURES = [
-  'Custom projects, services, domains, and compute caps',
-  'Higher workspace and per-service limits',
+  'Custom projects, services, domains, and bandwidth caps',
+  'Higher project, service, and bandwidth limits',
   'Onboarding and support',
   'Invoice or annual billing',
 ];
@@ -16,8 +16,8 @@ export function CustomPlanCard() {
         Custom <span>/ scope</span>
       </div>
       <p>
-        Need higher limits, annual invoicing, or a tailored contract? We will shape a plan around
-        your workload.
+        Need more services, bandwidth, annual invoicing, or a tailored contract? We will shape a
+        plan around your workload.
       </p>
       <ul className="mk-plan-list">
         {CUSTOM_FEATURES.map((feature) => (

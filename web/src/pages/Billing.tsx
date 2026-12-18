@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api, Billing as BillingType, Plan, errMsg, toast } from '../api';
 import { Icon } from '../components/Icon';
+import { formatBandwidth } from '../bandwidth';
 import { BillingInterval, intervalSuffix, OUTSIDE_INDIA_NOTE } from '../currency';
 
 type CustomInfo = NonNullable<BillingType['customPlan']>;
@@ -29,18 +30,6 @@ function when(value?: string | null) {
     month: 'short',
     year: 'numeric',
   }).format(new Date(value));
-}
-
-function cpu(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
-}
-
-function memory(mb: number) {
-  if (mb >= 1024) {
-    const gb = mb / 1024;
-    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
-  }
-  return `${mb} MB`;
 }
 
 function statusLabel(status: string) {
@@ -85,9 +74,7 @@ function planLimits(plan: Plan) {
     <>
       <li>{plan.projectLimit} projects</li>
       <li>{plan.serviceLimit} services</li>
-      <li>
-        {cpu(plan.cpuLimit)} vCPU / {memory(plan.memoryMb)} RAM
-      </li>
+      <li>{formatBandwidth(plan.bandwidthLimitBytes)} bandwidth / month</li>
       <li>{plan.domainLimit} custom domains</li>
       <li>Auto deploy, logs, health checks, rollbacks</li>
     </>
@@ -99,12 +86,7 @@ function customLimits(plan: CustomInfo) {
     <>
       <li>{plan.projectLimit} projects</li>
       <li>{plan.serviceLimit} services</li>
-      <li>
-        {cpu(plan.teamCpuLimit)} vCPU / {memory(plan.teamMemoryLimitMb)} RAM total
-      </li>
-      <li>
-        Up to {cpu(plan.serviceCpuLimit)} vCPU / {memory(plan.serviceMemoryLimitMb)} RAM per service
-      </li>
+      <li>{formatBandwidth(plan.bandwidthLimitBytes)} bandwidth / month</li>
       <li>{plan.domainLimit} custom domains</li>
       <li>Auto deploy, logs, health checks, rollbacks</li>
     </>
@@ -193,22 +175,25 @@ export default function Billing() {
   const isPaid = billing?.plan === 'hobby' || billing?.plan === 'pro';
   const isTrial = !isCustom && billing?.plan === 'trial';
   const suspended = !!billing?.suspended;
+  const blocked = !!billing?.bandwidthBlocked;
   const planName = custom?.name ?? billing?.planName ?? current?.name ?? 'Free';
   const trialEnd = when(billing?.accountTrialEndsAt);
   const periodEnd = when(billing?.currentPeriodEnd);
   const trialDays = billing?.trialDays ?? 7;
   const currency = custom?.currency ?? billing?.currency ?? 'inr';
   const billingInterval: BillingInterval = custom?.billingInterval ?? billing?.interval ?? 'month';
-  const statusText = suspended
-    ? isCustom
-      ? 'Suspended'
-      : 'Subscription required'
-    : isCustom
-      ? statusLabel(custom!.status)
-      : isTrial
-        ? 'Free trial'
-        : statusLabel(billing?.status ?? 'inactive');
-  const chipOk = !suspended && (isCustom ? custom!.status === 'active' : isPaid);
+  const statusText = blocked
+    ? 'Bandwidth limit reached'
+    : suspended
+      ? isCustom
+        ? 'Suspended'
+        : 'Subscription required'
+      : isCustom
+        ? statusLabel(custom!.status)
+        : isTrial
+          ? 'Free trial'
+          : statusLabel(billing?.status ?? 'inactive');
+  const chipOk = !blocked && !suspended && (isCustom ? custom!.status === 'active' : isPaid);
   const nextInvoice = when(custom?.nextInvoiceAt);
   const contractEnd = when(custom?.contractEnd);
   const contractStart = when(custom?.contractStart);
@@ -241,6 +226,12 @@ export default function Billing() {
         </div>
       )}
       {error && <div className="alert alert-error">{error}</div>}
+      {blocked && (
+        <div className="alert alert-error" style={{ marginBottom: 14 }}>
+          Monthly bandwidth limit reached. Services are paused until the next monthly reset or a plan
+          upgrade. See <Link to="/team/usage">usage</Link> for the reset date.
+        </div>
+      )}
       {!error && checkoutError && !isCustom && <div className="alert alert-error">{checkoutError}</div>}
 
       {!billing?.configured && !isCustom && (
@@ -270,7 +261,9 @@ export default function Billing() {
 
           <h2 className="billing-plan-title">{planName} plan</h2>
           <p>
-            {suspended
+            {blocked
+              ? 'This workspace has used its monthly bandwidth allowance. Services are paused until the monthly reset or a plan upgrade with more bandwidth.'
+              : suspended
               ? isCustom
                 ? 'This custom workspace is suspended. Contact billing to restore access and restart your services.'
                 : 'Your free trial has ended. Subscribe to restart your services and keep deploying.'
@@ -281,10 +274,10 @@ export default function Billing() {
                     ? 'This custom plan is marked canceled. Contact billing to renew or move to a self-serve plan.'
                     : 'Your workspace is on a custom invoice plan. Limits are enforced automatically across every project and service.'
                 : isTrial
-                  ? `Your 7-day trial is active with up to 2 services. It ends ${trialEnd ?? 'soon'}. Subscribe before then to keep your services online.`
+                  ? `Your 7-day trial is active with up to 3 services and 1 GB monthly bandwidth. It ends ${trialEnd ?? 'soon'}. Subscribe before then to keep your services online.`
                   : isPaid
                     ? `Your workspace is ${statusLabel(billing?.status ?? '').toLowerCase()}. Limits are enforced automatically across every project and service.`
-                    : 'You are on the free plan. Subscribe to raise project, service, compute, and domain limits.'}
+                    : 'You are on the free plan. Subscribe to raise project, service, bandwidth, and domain limits.'}
           </p>
 
           <div className="billing-hero-price">
@@ -352,12 +345,12 @@ export default function Billing() {
             <b>{custom ? custom.serviceLimit : current?.serviceLimit ?? '-'}</b>
           </div>
           <div className="billing-stat-row">
-            <span>Compute</span>
+            <span>Bandwidth</span>
             <b>
               {custom
-                ? `${cpu(custom.teamCpuLimit)} vCPU / ${memory(custom.teamMemoryLimitMb)} RAM`
+                ? `${formatBandwidth(custom.bandwidthLimitBytes)} / month`
                 : current
-                  ? `${cpu(current.cpuLimit)} vCPU / ${memory(current.memoryMb)} RAM`
+                  ? `${formatBandwidth(current.bandwidthLimitBytes)} / month`
                   : '-'}
             </b>
           </div>
@@ -463,8 +456,9 @@ export default function Billing() {
               <p>
                 Your custom plan is a fixed monthly or yearly invoice price with hard workspace
                 limits. See the <Link to="/team/usage">usage page</Link> for current projects,
-                services, CPU, and memory against your plan. Exceeding a limit blocks new resources
-                instead of adding metered charges.
+                services, and monthly bandwidth against your plan. Exceeding a service cap blocks
+                new resources, and reaching the bandwidth cap pauses services until the next monthly
+                reset or upgrade. There are no metered overage charges.
               </p>
             </article>
             <article className="billing-info-card">
@@ -494,7 +488,8 @@ export default function Billing() {
               <h2 className="section-title">Choose your plan</h2>
               <p className="section-sub">
                 Fixed monthly or yearly plans with hard resource caps. New workspaces get a{' '}
-                {trialDays}-day trial with up to 2 services; subscriptions start billing immediately.
+                {trialDays}-day trial with up to 3 services and 1 GB monthly bandwidth;
+                subscriptions start billing immediately.
               </p>
             </div>
             <div className="billing-interval-toggle" role="group" aria-label="Billing interval">
@@ -592,8 +587,9 @@ export default function Billing() {
               </div>
               <h3>How the trial works</h3>
               <p>
-                New workspaces get {trialDays} days with up to 2 services. When the trial ends, the
-                services stop and the workspace waits for a subscription. Subscribing charges the
+                New workspaces get {trialDays} days with up to 3 services and 1 GB monthly
+                bandwidth. When the trial ends, the services stop and the workspace waits for a
+                subscription. Subscribing charges the
                 selected plan and interval immediately, then renews at{' '}
                 {paidPlans
                   .map(

@@ -11,6 +11,7 @@ public record Team(
         Instant trialStartedAt,
         Instant trialEndsAt,
         boolean trialUsed,
-        Instant suspendedAt
+        Instant suspendedAt,
+        Instant bandwidthBlockedAt
 ) {
 }

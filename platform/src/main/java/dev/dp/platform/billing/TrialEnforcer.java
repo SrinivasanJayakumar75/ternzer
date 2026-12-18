@@ -4,7 +4,7 @@ import dev.dp.platform.config.DpProperties;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Runs on the worker so trial expiry and past-due shutdowns happen without a request. */
+/** Runs on the worker so trial expiry, past-due and bandwidth blocks happen without a request. */
 @Component
 public class TrialEnforcer {
 

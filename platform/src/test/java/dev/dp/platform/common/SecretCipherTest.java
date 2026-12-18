@@ -12,7 +12,7 @@ class SecretCipherTest {
         return new DpProperties("", "", "", "", "", "", "", "", 0, 0, 0, 0, 2048, 2.0, 1, "local", "", "local", false, "", "",
                 false, true, "", "", secretKey, "web", false, "le", "test", 10, 15,
                 new DpProperties.Polar("", "", "", "", "", "", 0, 0, "inr", "", 0, "", ""),
-                30000, 30999, "0.0.0.0", "", "", "", "", "", "");
+                30000, 30999, "0.0.0.0", "", "", "", "", "", "", 0.5, 512, 8.0, 8192);
     }
 
     @Test
