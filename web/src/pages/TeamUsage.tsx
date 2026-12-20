@@ -149,8 +149,8 @@ export default function TeamUsage() {
           )}
           <div className="note" style={{ marginTop: 10 }}>
             To change limits or contract details, contact{' '}
-            <a href="mailto:monotron@monotron.in" style={{ color: 'var(--accent)' }}>
-              monotron@monotron.in
+            <a href="mailto:contact@ternzer.com" style={{ color: 'var(--accent)' }}>
+              contact@ternzer.com
             </a>
             .
           </div>

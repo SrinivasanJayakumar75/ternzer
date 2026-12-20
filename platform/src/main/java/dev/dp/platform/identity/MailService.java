@@ -18,7 +18,7 @@ public class MailService {
 
     public MailService(JavaMailSender mail,
                        @Value("${spring.mail.host:}") String host,
-                       @Value("${DP_MAIL_FROM:no-reply@ternzer.dev}") String from) {
+                       @Value("${DP_MAIL_FROM:no-reply@ternzer.com}") String from) {
         this.mail = mail;
         this.host = host;
         this.from = from;

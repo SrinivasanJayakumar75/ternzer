@@ -271,7 +271,7 @@ export default function Terms() {
               </p>
               <p>
                 Before filing a claim, both parties agree to try in good faith to resolve the dispute
-                informally by contacting <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                informally by contacting <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>.
               </p>
             </>
           ),
@@ -297,8 +297,8 @@ export default function Terms() {
             <>
               <p>
                 Questions about these terms can be sent to{' '}
-                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. For security issues, contact{' '}
-                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>. For security issues, contact{' '}
+                <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>.
               </p>
               <p>
                 Ternzer is based in Chennai, Tamil Nadu, India. See also our{' '}

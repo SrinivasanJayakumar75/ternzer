@@ -26,7 +26,7 @@ export function CustomPlanCard() {
       </ul>
       <a
         className="mk-btn mk-btn-secondary mk-btn-block"
-        href="mailto:monotron@monotron.in?subject=Ternzer%20Custom%20plan"
+        href="mailto:contact@ternzer.com?subject=Ternzer%20Custom%20plan"
       >
         Contact us
       </a>

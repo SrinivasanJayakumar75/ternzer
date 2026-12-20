@@ -137,7 +137,7 @@ services:
       DP_SMTP_PASSWORD: ${DP_SMTP_PASSWORD:-}
       DP_SMTP_AUTH: ${DP_SMTP_AUTH:-true}
       DP_SMTP_STARTTLS: ${DP_SMTP_STARTTLS:-true}
-      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.dev}
+      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.com}
     ports:
       - "127.0.0.1:8090:8080"
     volumes:
@@ -184,7 +184,7 @@ services:
       DP_SMTP_PASSWORD: ${DP_SMTP_PASSWORD:-}
       DP_SMTP_AUTH: ${DP_SMTP_AUTH:-true}
       DP_SMTP_STARTTLS: ${DP_SMTP_STARTTLS:-true}
-      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.dev}
+      DP_MAIL_FROM: ${DP_MAIL_FROM:-no-reply@ternzer.com}
       DP_BUILD_MODE: ${DP_BUILD_MODE:-buildkit}
       DP_BUILDKIT_HOST: ${DP_BUILDKIT_HOST:-tcp://buildkit:1234}
       DP_SECRET_KEY: ${DP_SECRET_KEY:-}

@@ -399,7 +399,7 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_SMTP_HOST` / `DP_SMTP_PORT` | — / `587` | Outbound mail; password reset is disabled while host is blank |
 | `DP_SMTP_USERNAME` / `DP_SMTP_PASSWORD` | — | SMTP credentials |
 | `DP_SMTP_AUTH` / `DP_SMTP_STARTTLS` | `true` / `true` | SMTP transport security |
-| `DP_MAIL_FROM` | `no-reply@ternzer.dev` | From address for reset email |
+| `DP_MAIL_FROM` | `no-reply@ternzer.com` | From address for verification/reset email; contact email is `contact@ternzer.com` |
 | `DP_POLAR_ACCESS_TOKEN` | — | Polar organization access token |
 | `DP_POLAR_PRODUCT_ID` | — | ID of the recurring monthly Pro product (₹1,795) |
 | `DP_POLAR_HOBBY_PRODUCT_ID` | — | ID of the recurring monthly Hobby product (₹385) |

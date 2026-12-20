@@ -213,7 +213,7 @@ export default function Privacy() {
                 may also withdraw consent where processing is based on consent.
               </p>
               <p>
-                To make a request, contact <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                To make a request, contact <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>.
                 We may need to verify your identity before completing the request.
               </p>
               <p>
@@ -286,8 +286,8 @@ export default function Privacy() {
             <>
               <p>
                 Questions, requests, or concerns about privacy can be sent to{' '}
-                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>. For security issues, contact{' '}
-                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>. For security issues, contact{' '}
+                <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>.
               </p>
               <p>
                 See also our <Link to="/terms">Terms of Service</Link>.
@@ -300,7 +300,7 @@ export default function Privacy() {
         <>
           <strong>A note about customer data.</strong> You are responsible for the lawfulness of the
           applications and data you deploy, including any privacy notices, consents, and retention
-          obligations that apply to your users. Contact us at monotron@monotron.in for privacy
+          obligations that apply to your users. Contact us at contact@ternzer.com for privacy
           requests or questions. Ternzer is based in Chennai, Tamil Nadu, India.
         </>
       }

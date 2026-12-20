@@ -72,7 +72,7 @@ export default function Register() {
               <div className="alert" style={{ marginBottom: 14 }}>
                 Email signup is temporarily unavailable because outgoing email is not configured. Use
                 Google or GitHub below to create an account, or contact{' '}
-                <a href="mailto:monotron@monotron.in">monotron@monotron.in</a>.
+                <a href="mailto:contact@ternzer.com">contact@ternzer.com</a>.
               </div>
             )}
             {error && <div className="alert alert-error">{error}</div>}

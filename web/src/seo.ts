@@ -51,7 +51,7 @@ function organization() {
     name: SITE_NAME,
     url: `${SITE_URL}/`,
     logo: `${SITE_URL}/favicon.svg`,
-    email: 'monotron@monotron.in',
+    email: 'contact@ternzer.com',
   };
 }
 

@@ -8,7 +8,7 @@ import { BillingInterval, intervalSuffix, OUTSIDE_INDIA_NOTE } from '../currency
 
 type CustomInfo = NonNullable<BillingType['customPlan']>;
 
-const CONTACT_EMAIL = 'monotron@monotron.in';
+const CONTACT_EMAIL = 'contact@ternzer.com';
 
 function money(amountMinor: number, currency: string) {
   try {
