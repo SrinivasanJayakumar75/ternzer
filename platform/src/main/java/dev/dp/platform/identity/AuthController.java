@@ -152,10 +152,11 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public void resetPassword(@RequestBody ResetPassword body, HttpServletRequest request) {
+    public Map<String, Object> resetPassword(@RequestBody ResetPassword body, HttpServletRequest request) {
         limiter.check("reset-ip:" + clientIp(request));
         limiter.record("reset-ip:" + clientIp(request));
         auth.resetPassword(body.token(), body.password());
+        return Map.of("ok", true);
     }
 
     @PostMapping("/logout")

@@ -286,7 +286,9 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new Error(payload.error || res.statusText);
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 export const api = {
