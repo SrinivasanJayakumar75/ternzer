@@ -1,5 +1,8 @@
 package dev.dp.platform.metrics;
 
+import dev.dp.platform.deployments.InstanceRepo;
+import dev.dp.platform.runtime.PrometheusClient;
+import dev.dp.platform.runtime.RuntimeNodeService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -19,12 +22,13 @@ class MetricsServiceTest {
         UUID serviceId = UUID.randomUUID();
         MetricRepo repo = mock(MetricRepo.class);
         Instant base = Instant.parse("2026-12-14T10:00:00Z");
-        when(repo.list(eq(serviceId), any())).thenReturn(List.of(
+        when(repo.list(eq(serviceId), any())).thenReturn(java.util.List.of(
                 sample(serviceId, base, 10, 100, 1000, 500),
                 sample(serviceId, base.plusSeconds(30), 30, 300, 1500, 800),
                 sample(serviceId, base.plusSeconds(60), 20, 200, 1800, 900)));
 
-        MetricsService service = new MetricsService(repo);
+        MetricsService service = new MetricsService(repo, mock(RuntimeNodeService.class),
+                mock(InstanceRepo.class), mock(PrometheusClient.class));
         MetricsService.Series series = service.series(serviceId, "1h");
 
         assertThat(series.range()).isEqualTo("1h");

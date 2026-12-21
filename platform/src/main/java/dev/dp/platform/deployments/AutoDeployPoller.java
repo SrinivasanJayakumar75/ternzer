@@ -1,5 +1,6 @@
 package dev.dp.platform.deployments;
 
+import dev.dp.platform.common.DistributedLock;
 import dev.dp.platform.common.Shell;
 import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.github.GithubService;
@@ -30,18 +31,24 @@ public class AutoDeployPoller {
     private final DeploymentRepo deployments;
     private final DeploymentOrchestrator orchestrator;
     private final DpProperties props;
+    private final DistributedLock locks;
 
     public AutoDeployPoller(ServiceRepo services, DeploymentRepo deployments,
-                            DeploymentOrchestrator orchestrator, DpProperties props) {
+                            DeploymentOrchestrator orchestrator, DpProperties props, DistributedLock locks) {
         this.services = services;
         this.deployments = deployments;
         this.orchestrator = orchestrator;
         this.props = props;
+        this.locks = locks;
     }
 
     @Scheduled(fixedDelayString = "${dp.auto-deploy-poll-seconds:60}000", initialDelay = 20_000)
     public void poll() {
         if (!props.workerEnabled()) return;
+        locks.runExclusive("autodeploy:poll", this::pollOnce);
+    }
+
+    private void pollOnce() {
         for (ServiceEntity s : services.listAutoDeploy()) {
             try {
                 check(s);

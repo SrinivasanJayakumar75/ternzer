@@ -72,6 +72,38 @@ public class MailService {
         }
     }
 
+    public boolean sendTeamInvitation(String email, String teamName, String inviter, String role, String link) {
+        if (!configured()) {
+            log.warn("team invitation requested but DP_SMTP_HOST is not configured");
+            return false;
+        }
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(from);
+            message.setTo(email);
+            message.setSubject("You're invited to " + teamName + " on Ternzer");
+            message.setText("""
+                    %s invited you to join the %s workspace on Ternzer as %s.
+
+                    Open this link to accept (valid for 7 days). Sign in or create an account
+                    with this email address first if you don't have one:
+
+                    %s
+
+                    If you were not expecting this invitation, you can ignore this email.
+                    """.formatted(
+                    inviter == null || inviter.isBlank() ? "A teammate" : inviter,
+                    teamName,
+                    role == null ? "MEMBER" : role.toLowerCase(),
+                    link));
+            mail.send(message);
+            return true;
+        } catch (Exception e) {
+            log.error("could not send team invitation email", e);
+            return false;
+        }
+    }
+
     public boolean sendPasswordReset(String email, String name, String link) {
         if (!configured()) {
             log.warn("password reset requested but DP_SMTP_HOST is not configured");

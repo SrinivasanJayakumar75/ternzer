@@ -45,6 +45,8 @@ public class AuthFilter extends OncePerRequestFilter {
         if (path.equals("/api/v1/auth/verify-email")) return true;
         if (path.equals("/api/v1/auth/github/start") || path.equals("/api/v1/auth/github/callback")) return true;
         if (path.equals("/api/v1/auth/google/start") || path.equals("/api/v1/auth/google/callback")) return true;
+        // Invitation preview is public so the accept page can show which workspace/email it is for.
+        if ("GET".equalsIgnoreCase(request.getMethod()) && path.startsWith("/api/v1/invitations/")) return true;
         if (path.equals("/api/v1/public/config")) return true;
         if (path.startsWith("/api/v1/hooks/")) return true;
         // Admin endpoints authenticate with a dedicated DP_ADMIN_TOKEN inside the controller.

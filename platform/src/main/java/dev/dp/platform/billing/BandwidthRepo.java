@@ -48,12 +48,13 @@ public class BandwidthRepo {
                 .update();
     }
 
-    public Optional<Counter> counter(UUID serviceId) {
+    public Optional<Counter> counter(UUID serviceId, String containerId) {
         return jdbc.sql("""
                         select service_id, container_id, last_tx_bytes
-                        from bandwidth_counters where service_id = :s
+                        from bandwidth_counters where service_id = :s and container_id = :c
                         """)
                 .param("s", serviceId)
+                .param("c", containerId)
                 .query((rs, i) -> new Counter(
                         rs.getObject("service_id", UUID.class),
                         rs.getString("container_id"),
@@ -65,8 +66,7 @@ public class BandwidthRepo {
         jdbc.sql("""
                         insert into bandwidth_counters (service_id, container_id, last_tx_bytes, updated_at)
                         values (:s, :c, :b, now())
-                        on conflict (service_id) do update set
-                          container_id = excluded.container_id,
+                        on conflict (service_id, container_id) do update set
                           last_tx_bytes = excluded.last_tx_bytes,
                           updated_at = now()
                         """)

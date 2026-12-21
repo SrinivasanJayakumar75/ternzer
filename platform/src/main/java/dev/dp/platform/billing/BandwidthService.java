@@ -64,7 +64,7 @@ public class BandwidthService {
     public void recordSample(UUID teamId, UUID serviceId, String containerId, long cumulativeTx) {
         if (teamId == null || serviceId == null || containerId == null || containerId.isBlank()) return;
         long current = Math.max(0L, cumulativeTx);
-        Optional<BandwidthRepo.Counter> existing = repo.counter(serviceId);
+        Optional<BandwidthRepo.Counter> existing = repo.counter(serviceId, containerId);
         long delta = 0;
         if (existing.isPresent() && existing.get().containerId().equals(containerId)) {
             delta = current >= existing.get().lastTxBytes()

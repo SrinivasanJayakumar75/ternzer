@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../App';
-import { AdminTeam, api, CustomPlanInfo, errMsg } from '../api';
+import { AdminTeam, api, CustomPlanInfo, errMsg, RuntimeNodeView } from '../api';
 
 type FormState = {
   name: string;
@@ -106,6 +106,21 @@ export default function Admin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [nodes, setNodes] = useState<RuntimeNodeView[]>([]);
+  const [nodeError, setNodeError] = useState('');
+  const [nodeNotice, setNodeNotice] = useState('');
+  const [nodeBusy, setNodeBusy] = useState<string | null>(null);
+  const [nodeForm, setNodeForm] = useState({
+    name: '',
+    kind: 'DOCKER',
+    kubeContext: '',
+    dockerHost: '',
+    tlsVerify: true,
+    certPath: '',
+    cpuCapacity: '14',
+    memoryCapacityMb: '65536',
+  });
+
   const loadTeams = useCallback(async (query = '') => {
     setLoading(true);
     setError('');
@@ -118,9 +133,84 @@ export default function Admin() {
     }
   }, []);
 
+  const loadNodes = useCallback(async () => {
+    try {
+      setNodes(await api.adminRuntimeNodes());
+      setNodeError('');
+    } catch (e) {
+      setNodeError(errMsg(e));
+    }
+  }, []);
+
   useEffect(() => {
-    if (platformAdmin) void loadTeams();
-  }, [platformAdmin, loadTeams]);
+    if (platformAdmin) {
+      void loadTeams();
+      void loadNodes();
+    }
+  }, [platformAdmin, loadTeams, loadNodes]);
+
+  async function createNode(e: FormEvent) {
+    e.preventDefault();
+    setNodeBusy('create');
+    setNodeError('');
+    setNodeNotice('');
+    try {
+      const created = await api.adminCreateRuntimeNode({
+        name: nodeForm.name.trim(),
+        kind: nodeForm.kind,
+        kubeContext: nodeForm.kind === 'KUBERNETES' ? nodeForm.kubeContext.trim() || null : null,
+        dockerHost: nodeForm.kind === 'DOCKER' ? nodeForm.dockerHost.trim() : null,
+        tlsVerify: nodeForm.tlsVerify,
+        certPath: nodeForm.kind === 'DOCKER' ? nodeForm.certPath.trim() || null : null,
+        cpuCapacity: Number(nodeForm.cpuCapacity),
+        memoryCapacityMb: Number(nodeForm.memoryCapacityMb),
+        state: 'ONLINE',
+      });
+      setNodeNotice(`Runtime node '${created.node.name}' added.`);
+      setNodeForm((current) => ({ ...current, name: '', dockerHost: '', kubeContext: '', certPath: '' }));
+      await loadNodes();
+    } catch (e) {
+      setNodeError(errMsg(e));
+    } finally {
+      setNodeBusy(null);
+    }
+  }
+
+  async function toggleNode(nodeView: RuntimeNodeView) {
+    const nextState = nodeView.node.state === 'DRAINING' ? 'ONLINE' : 'DRAINING';
+    setNodeBusy(`state-${nodeView.node.id}`);
+    setNodeError('');
+    setNodeNotice('');
+    try {
+      await api.adminUpdateRuntimeNode(nodeView.node.id, { state: nextState });
+      setNodeNotice(
+        nextState === 'DRAINING'
+          ? `Node '${nodeView.node.name}' is draining; no new services will be placed on it.`
+          : `Node '${nodeView.node.name}' is accepting new services.`,
+      );
+      await loadNodes();
+    } catch (e) {
+      setNodeError(errMsg(e));
+    } finally {
+      setNodeBusy(null);
+    }
+  }
+
+  async function deleteNode(nodeView: RuntimeNodeView) {
+    if (!window.confirm(`Delete runtime node '${nodeView.node.name}'?`)) return;
+    setNodeBusy(`delete-${nodeView.node.id}`);
+    setNodeError('');
+    setNodeNotice('');
+    try {
+      await api.adminDeleteRuntimeNode(nodeView.node.id);
+      setNodeNotice(`Runtime node '${nodeView.node.name}' deleted.`);
+      await loadNodes();
+    } catch (e) {
+      setNodeError(errMsg(e));
+    } finally {
+      setNodeBusy(null);
+    }
+  }
 
   async function selectTeam(team: AdminTeam) {
     setSelected(team);
@@ -271,6 +361,217 @@ export default function Admin() {
 
       {error && <div className="alert alert-error">{error}</div>}
       {notice && <div className="alert alert-ok">{notice}</div>}
+
+      <div className="card card-pad" style={{ marginBottom: 16 }}>
+        <div
+          className="row"
+          style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}
+        >
+          <div>
+            <div className="card-title">Runtime nodes</div>
+            <div className="note">
+              Capacity-aware placement for customer containers. Placement is sticky per service; drain a
+              node to stop new placements without stopping existing services. The local node inherits the
+              control-plane Docker environment.
+            </div>
+          </div>
+          <button className="btn btn-sm" disabled={nodeBusy !== null} onClick={() => void loadNodes()}>
+            Refresh nodes
+          </button>
+        </div>
+        {nodeError && <div className="alert alert-error">{nodeError}</div>}
+        {nodeNotice && <div className="alert alert-ok">{nodeNotice}</div>}
+        <div className="table-wrap" style={{ marginBottom: 14 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>State</th>
+                <th>Docker endpoint</th>
+                <th>CPU</th>
+                <th>Memory</th>
+                <th>Last heartbeat</th>
+                <th className="right" />
+              </tr>
+            </thead>
+            <tbody>
+              {nodes.map((view) => {
+                const n = view.node;
+                const usedServices = view.allocatedCpu > 0 || view.allocatedMemoryMb > 0;
+                return (
+                  <tr key={n.id}>
+                    <td>
+                      <b>{n.name}</b>
+                      {view.defaultNode && <span className="chip chip-ok" style={{ marginLeft: 6 }}>default</span>}
+                      {n.lastError && <div className="note">{n.lastError}</div>}
+                    </td>
+                    <td>
+                      <span className={`chip${n.state === 'ONLINE' ? ' chip-ok' : ''}`}>{n.state}</span>
+                    </td>
+                    <td className="mono dim" style={{ fontSize: 12 }}>
+                      <span className="chip">{n.kind || 'DOCKER'}</span>{' '}
+                      {n.kind === 'KUBERNETES'
+                        ? n.kubeContext || 'default kube context'
+                        : n.dockerHost || 'inherited Docker environment'}
+                      {n.kind !== 'KUBERNETES' && n.dockerHost && (
+                        <div className="note">
+                          TLS {n.tlsVerify ? 'verify' : 'off'}
+                          {n.certPath ? ` · ${n.certPath}` : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {view.allocatedCpu.toFixed(2)} / {n.cpuCapacity} vCPU
+                    </td>
+                    <td>
+                      {view.allocatedMemoryMb} / {n.memoryCapacityMb} MB
+                    </td>
+                    <td className="dim">{n.lastHeartbeatAt ? when(n.lastHeartbeatAt) : '-'}</td>
+                    <td className="right">
+                      <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                        <button
+                          className="btn btn-sm btn-ghost"
+                          disabled={nodeBusy !== null}
+                          onClick={() => void toggleNode(view)}
+                        >
+                          {n.state === 'DRAINING' ? 'Bring online' : 'Drain'}
+                        </button>
+                        {!view.defaultNode && (
+                          <button
+                            className="btn btn-sm btn-ghost"
+                            disabled={nodeBusy !== null || usedServices}
+                            title={usedServices ? 'Node still hosts services' : 'Delete node'}
+                            onClick={() => void deleteNode(view)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {nodes.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="muted">
+                    No runtime nodes registered.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <form onSubmit={createNode}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 12,
+              marginBottom: 12,
+            }}
+          >
+            <div className="field">
+              <label>Node kind</label>
+              <select
+                className="select"
+                value={nodeForm.kind}
+                onChange={(e) => setNodeForm((c) => ({ ...c, kind: e.target.value }))}
+              >
+                <option value="DOCKER">DOCKER</option>
+                <option value="KUBERNETES">KUBERNETES</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Node name</label>
+              <input
+                className="input"
+                required
+                maxLength={80}
+                placeholder="runtime-2"
+                value={nodeForm.name}
+                onChange={(e) => setNodeForm((c) => ({ ...c, name: e.target.value }))}
+              />
+            </div>
+            {nodeForm.kind === 'KUBERNETES' ? (
+              <div className="field">
+                <label>Kube context</label>
+                <input
+                  className="input"
+                  placeholder="default (uses local kubeconfig)"
+                  value={nodeForm.kubeContext}
+                  onChange={(e) => setNodeForm((c) => ({ ...c, kubeContext: e.target.value }))}
+                />
+                <div className="field-hint">
+                  Context from kubeconfig available to API and worker. Requires a registry and DP_REGISTRY_PUSH=true.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="field">
+                  <label>Docker host</label>
+                  <input
+                    className="input"
+                    required
+                    placeholder="tcp://10.0.0.20:2376"
+                    value={nodeForm.dockerHost}
+                    onChange={(e) => setNodeForm((c) => ({ ...c, dockerHost: e.target.value }))}
+                  />
+                  <div className="field-hint">tcp://, ssh:// or unix:// endpoint reachable by API and worker.</div>
+                </div>
+                <div className="field">
+                  <label>Certificate path</label>
+                  <input
+                    className="input"
+                    placeholder="/certs/runtime-2"
+                    value={nodeForm.certPath}
+                    onChange={(e) => setNodeForm((c) => ({ ...c, certPath: e.target.value }))}
+                  />
+                </div>
+              </>
+            )}
+            <div className="field">
+              <label>CPU capacity (vCPU)</label>
+              <input
+                className="input"
+                required
+                type="number"
+                min={0.1}
+                step={0.1}
+                value={nodeForm.cpuCapacity}
+                onChange={(e) => setNodeForm((c) => ({ ...c, cpuCapacity: e.target.value }))}
+              />
+            </div>
+            <div className="field">
+              <label>Memory capacity (MB)</label>
+              <input
+                className="input"
+                required
+                type="number"
+                min={128}
+                step={128}
+                value={nodeForm.memoryCapacityMb}
+                onChange={(e) => setNodeForm((c) => ({ ...c, memoryCapacityMb: e.target.value }))}
+              />
+            </div>
+            {nodeForm.kind === 'DOCKER' && (
+              <div className="field">
+                <label>TLS verification</label>
+                <label className="row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={nodeForm.tlsVerify}
+                    onChange={(e) => setNodeForm((c) => ({ ...c, tlsVerify: e.target.checked }))}
+                  />
+                  <span className="note">Verify Docker daemon certificate</span>
+                </label>
+              </div>
+            )}
+          </div>
+          <button className="btn btn-primary" type="submit" disabled={nodeBusy !== null}>
+            {nodeBusy === 'create' ? 'Adding node...' : 'Add runtime node'}
+          </button>
+        </form>
+      </div>
 
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <form

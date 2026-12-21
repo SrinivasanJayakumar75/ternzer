@@ -23,7 +23,7 @@ public class InstanceRepo {
             rs.getTimestamp("updated_at").toInstant());
 
     public record ServingInstance(UUID instanceId, UUID deploymentId, UUID serviceId, UUID teamId,
-                                  String containerId, String containerName) {
+                                  UUID nodeId, String containerId, String containerName) {
     }
 
     private final JdbcClient jdbc;
@@ -72,13 +72,15 @@ public class InstanceRepo {
 
     public List<ServingInstance> listServingWithService() {
         return jdbc.sql("""
-                        select i.id, i.deployment_id, d.service_id, p.team_id, i.container_id, i.container_name
+                        select i.id, i.deployment_id, d.service_id, p.team_id, sp.node_id,
+                               i.container_id, i.container_name
                         from instances i
                         join deployments d on d.id = i.deployment_id
                         join services s on s.id = d.service_id
                         join environments e on e.id = s.environment_id
                         join projects p on p.id = e.project_id
                         join teams t on t.id = p.team_id
+                        left join service_placements sp on sp.service_id = s.id
                         where d.status = 'ACTIVE'
                           and i.state in ('RUNNING', 'CRASHED')
                           and t.suspended_at is null
@@ -89,6 +91,7 @@ public class InstanceRepo {
                         rs.getObject("deployment_id", UUID.class),
                         rs.getObject("service_id", UUID.class),
                         rs.getObject("team_id", UUID.class),
+                        rs.getObject("node_id", UUID.class),
                         rs.getString("container_id"),
                         rs.getString("container_name")))
                 .list();

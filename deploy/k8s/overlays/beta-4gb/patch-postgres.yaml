@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: ternzer
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: postgres
+          args:
+            - -c
+            - shared_buffers=128MB
+            - -c
+            - max_connections=40
+            - -c
+            - effective_cache_size=256MB
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 15Gi

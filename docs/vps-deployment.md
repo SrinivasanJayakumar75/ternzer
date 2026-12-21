@@ -436,6 +436,10 @@ DNS:
 The control-plane Traefik only serves the console. The runtime Traefik discovers customer
 containers through the Docker provider and terminates their TLS.
 
+For additional runtime nodes and the capacity-aware scheduler, see
+[`docs/runtime-nodes.md`](runtime-nodes.md). The split-host compose above keeps one
+runtime node; registering more nodes uses the same Docker TLS endpoint pattern.
+
 ### BuildKit mTLS and cache limits
 
 For a remote BuildKit host, generate certificates:

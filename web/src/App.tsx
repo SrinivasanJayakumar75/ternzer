@@ -20,6 +20,7 @@ import Domains from './pages/Domains';
 import Storage from './pages/Storage';
 import Billing from './pages/Billing';
 import TeamMembers from './pages/TeamMembers';
+import AcceptInvite from './pages/AcceptInvite';
 import TeamTokens from './pages/TeamTokens';
 import TeamUsage from './pages/TeamUsage';
 import Admin from './pages/Admin';
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
             <Route path="/app" element={<Projects />} />

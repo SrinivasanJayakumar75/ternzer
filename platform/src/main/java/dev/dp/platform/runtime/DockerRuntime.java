@@ -11,7 +11,6 @@ import dev.dp.platform.services.ServiceEntity;
 import dev.dp.platform.services.Volume;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -38,7 +37,6 @@ import java.util.UUID;
  * Docker CLI implementation. We shell out instead of using the Docker SDK so the
  * platform has zero native dependencies and the exact same behaviour everywhere.
  */
-@Component
 public class DockerRuntime implements Runtime {
 
     private static final Logger log = LoggerFactory.getLogger(DockerRuntime.class);
@@ -49,6 +47,8 @@ public class DockerRuntime implements Runtime {
 
     private final DpProperties props;
     private final ObjectMapper json;
+    private final RuntimeNode node;
+    private final Map<String, String> dockerEnv;
     private final boolean remote;
     private final HttpClient http = HttpClient.newBuilder()
             .proxy(HttpClient.Builder.NO_PROXY)
@@ -59,9 +59,45 @@ public class DockerRuntime implements Runtime {
             .build();
 
     public DockerRuntime(DpProperties props, ObjectMapper json) {
+        this(props, json, null);
+    }
+
+    public DockerRuntime(DpProperties props, ObjectMapper json, RuntimeNode node) {
         this.props = props;
         this.json = json;
-        this.remote = "remote".equalsIgnoreCase(props.runtimeMode());
+        this.node = node;
+        this.remote = node != null && node.hasDockerHost()
+                ? true
+                : "remote".equalsIgnoreCase(props.runtimeMode());
+        this.dockerEnv = buildDockerEnv(node);
+    }
+
+    private static Map<String, String> buildDockerEnv(RuntimeNode node) {
+        if (node == null || !node.hasDockerHost()) return Map.of();
+        // Persist the whole Docker endpoint selection: empty values neutralise any
+        // DOCKER_HOST/DOCKER_CONTEXT/TLS values inherited from the control plane.
+        Map<String, String> env = new LinkedHashMap<>();
+        env.put("DOCKER_HOST", node.dockerHost());
+        env.put("DOCKER_TLS_VERIFY", node.tlsVerify() ? "1" : "");
+        env.put("DOCKER_CERT_PATH", node.certPath() == null ? "" : node.certPath());
+        env.put("DOCKER_CONTEXT", "");
+        return env;
+    }
+
+    private Shell.Result docker(String... args) {
+        return docker(Duration.ofMinutes(2), args);
+    }
+
+    private Shell.Result docker(Duration timeout, String... args) {
+        String[] cmd = new String[args.length + 1];
+        cmd[0] = "docker";
+        System.arraycopy(args, 0, cmd, 1, args.length);
+        return Shell.run(dockerEnv, timeout, cmd);
+    }
+
+    @Override
+    public boolean ping() {
+        return docker(Duration.ofSeconds(15), "version", "--format", "{{.Server.Version}}").ok();
     }
 
     @Override
@@ -79,41 +115,79 @@ public class DockerRuntime implements Runtime {
     @Override
     public void ensureImage(String image) {
         if (image == null || image.isBlank()) return;
-        if (Shell.run("docker", "image", "inspect", image).ok()) return;
+        if (docker("image", "inspect", image).ok()) return;
         log.info("pulling image {}", image);
-        Shell.Result r = Shell.run(Duration.ofMinutes(10), "docker", "pull", image);
+        Shell.Result r = docker(Duration.ofMinutes(10), "pull", image);
         if (!r.ok()) {
             throw new IllegalStateException("cannot pull image " + image + ": " + r.output());
         }
     }
 
-    private void ensureNetwork(String name) {        if (!Shell.run("docker", "network", "inspect", name).ok()) {
-            Shell.Result r = Shell.run("docker", "network", "create", name);
+    @Override
+    public void loadImage(java.nio.file.Path archive) {
+        if (archive == null) return;
+        log.info("loading image archive into runtime node{}", node == null ? "" : " '" + node.name() + "'");
+        Shell.Result r = docker(Duration.ofMinutes(10), "load", "-i", archive.toString());
+        if (!r.ok()) {
+            throw new IllegalStateException("cannot load image on runtime node: " + r.output());
+        }
+    }
+
+    private void ensureNetwork(String name) {
+        if (!docker("network", "inspect", name).ok()) {
+            Shell.Result r = docker("network", "create", name);
             if (!r.ok() && !r.output().contains("already exists")) {
                 throw new IllegalStateException("cannot create network " + name + ": " + r.output());
             }
         }
     }
 
+    /**
+     * Traefik must share the workspace network with the service container in order to
+     * resolve or reach it. The compose Traefik services carry the dp.managed-traefik label.
+     */
+    private void ensureTraefikOnNetwork(String network) {
+        Shell.Result ps = docker(Duration.ofSeconds(15), "ps", "-q", "--filter",
+                "label=" + RuntimeNetworks.TRAEFIK_LABEL);
+        if (!ps.ok() || ps.output() == null || ps.output().isBlank()) {
+            log.debug("no Traefik container with label {} found for network {}",
+                    RuntimeNetworks.TRAEFIK_LABEL, network);
+            return;
+        }
+        for (String id : ps.output().split("\\R")) {
+            String traefikId = id.trim();
+            if (traefikId.isBlank()) continue;
+            Shell.Result connect = docker(Duration.ofSeconds(20), "network", "connect", network, traefikId);
+            if (!connect.ok() && !connect.output().contains("already exists")
+                    && !connect.output().contains("already connected")) {
+                log.warn("could not attach Traefik {} to {}: {}", traefikId, network, connect.output());
+            }
+        }
+    }
+
     @Override
     public String create(ServiceEntity service, Deployment deployment, Map<String, String> env,
-                         List<Volume> volumes, List<Domain> domains, String image, int port) {
+                         List<Volume> volumes, List<Domain> domains, String image, int port, String network,
+                         int replicaIndex) {
         ensureNetworks();
+        ensureNetwork(network);
+        ensureTraefikOnNetwork(network);
         ensureImage(image);
-        String name = containerName(service, deployment);
+        String name = containerName(service, deployment, replicaIndex);
         String router = routerName(service, deployment);
         List<String> hostnames = domains.stream().map(Domain::hostname).toList();
 
         List<String> cmd = new ArrayList<>(List.of(
                 "docker", "run", "-d",
                 "--name", name,
-                "--network", props.probeNetwork(),
+                "--network", network,
                 "--network-alias", service.internalHost(),
                 "--restart", "no",
                 "--memory", service.memoryMb() + "m",
                 "--cpus", String.valueOf(Math.max(0.1, service.cpuLimit())),
                 "--label", "dp.service=" + service.id(),
                 "--label", "dp.deployment=" + deployment.id(),
+                "--label", "dp.replica=" + replicaIndex,
                 "--label", "dp.seq=" + deployment.seq()));
 
         if (!service.isWorker() && service.publicPort() != null) {
@@ -126,7 +200,7 @@ public class DockerRuntime implements Runtime {
         // Docker-provider labels; emitting both creates duplicate routers with the same name.
         if (remote && service.hasHttpRoute() && !hostnames.isEmpty()) {
             Map<String, String> labels = new LinkedHashMap<>(
-                    Traefik.labels(router, hostnames, port, props.dockerNetwork(), props.traefikEntrypoint()));
+                    Traefik.labels(router, hostnames, port, network, props.traefikEntrypoint()));
             if (props.traefikTls()) {
                 labels.put("traefik.http.routers." + router + ".tls", "true");
                 labels.put("traefik.http.routers." + router + ".tls.certresolver",
@@ -154,7 +228,7 @@ public class DockerRuntime implements Runtime {
         }
 
         log.info("starting container for service {} deployment #{}", service.name(), deployment.seq());
-        Shell.Result result = Shell.run(Duration.ofMinutes(3), cmd.toArray(String[]::new));
+        Shell.Result result = Shell.run(dockerEnv, Duration.ofMinutes(3), cmd.toArray(String[]::new));
         if (!result.ok()) {
             throw new IllegalStateException("docker run failed: " + result.output());
         }
@@ -162,53 +236,11 @@ public class DockerRuntime implements Runtime {
     }
 
     @Override
-    public void awaitHealthy(ServiceEntity service, String containerId, int port) {
+    public void awaitHealthy(ServiceEntity service, String containerId, int port, String network) {
         if (service.isWorker()) {
             awaitWorkerRunning(service, containerId);
             return;
         }
-        if (remote) {
-            awaitRemoteHealthy(service, containerId, port);
-            return;
-        }
-        if (service.isDatabase()) {
-            awaitTcpHealthy(service, containerId, port);
-            return;
-        }
-        String ip = ip(containerId);
-        String path = service.healthcheckPath() == null ? "/" : service.healthcheckPath();
-        if (!path.startsWith("/")) path = "/" + path;
-        URI uri = URI.create("http://" + ip + ":" + port + path);
-        long deadline = System.nanoTime() + Duration.ofSeconds(props.startupGraceSeconds()).toNanos();
-
-        while (System.nanoTime() < deadline) {
-            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
-            if (!"true".equals(running)) {
-                throw new IllegalStateException("container exited before becoming healthy:\n"
-                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
-            }
-            try {
-                HttpRequest req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2)).GET().build();
-                HttpResponse<Void> resp = http.send(req, HttpResponse.BodyHandlers.discarding());
-                if (resp.statusCode() < 500) {
-                    log.info("service {} healthy at {} (status {})", service.name(), uri, resp.statusCode());
-                    return;
-                }
-            } catch (Exception ignored) {
-                // not up yet
-            }
-            sleep(1000);
-        }
-        throw new IllegalStateException(
-                "health check did not pass within " + props.startupGraceSeconds() + "s at " + uri
-                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
-    }
-
-    /**
-     * When the runtime is a separate Docker host, the API/worker cannot reach container
-     * bridge IPs. Probe from a disposable container on the runtime's dp-probe network.
-     */
-    private void awaitRemoteHealthy(ServiceEntity service, String containerId, int port) {
         String target = containerNameOf(containerId);
         if (service.isDatabase()) {
             ensureImage("busybox:1.36");
@@ -216,7 +248,7 @@ public class DockerRuntime implements Runtime {
             long deadline = System.nanoTime() + Duration.ofSeconds(grace).toNanos();
             while (System.nanoTime() < deadline) {
                 assertRunning(containerId, "before accepting TCP connections");
-                if (remoteTcpProbe(target, port)) {
+                if (tcpProbe(network, target, port)) {
                     log.info("service {} database is accepting connections at {}:{}", service.name(), target, port);
                     return;
                 }
@@ -224,7 +256,7 @@ public class DockerRuntime implements Runtime {
             }
             throw new IllegalStateException(
                     "TCP health check did not pass within " + grace + "s at " + target + ":" + port
-                            + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+                            + "\n" + docker("logs", "--tail", "50", containerId).output());
         }
 
         String path = service.healthcheckPath() == null ? "/" : service.healthcheckPath();
@@ -234,7 +266,7 @@ public class DockerRuntime implements Runtime {
         long deadline = System.nanoTime() + Duration.ofSeconds(props.startupGraceSeconds()).toNanos();
         while (System.nanoTime() < deadline) {
             assertRunning(containerId, "before becoming healthy");
-            int status = remoteHttpProbe(url);
+            int status = httpProbe(network, url);
             if (status > 0 && status < 500) {
                 log.info("service {} healthy at {} (status {})", service.name(), url, status);
                 return;
@@ -243,13 +275,16 @@ public class DockerRuntime implements Runtime {
         }
         throw new IllegalStateException(
                 "health check did not pass within " + props.startupGraceSeconds() + "s at " + url
-                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+                        + "\n" + docker("logs", "--tail", "50", containerId).output());
     }
 
-    private int remoteHttpProbe(String url) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(20),
-                "docker", "run", "--rm",
-                "--network", props.probeNetwork(),
+    private int httpProbe(String network, String url) {
+        Shell.Result r = docker(Duration.ofSeconds(20),
+                "run", "--rm",
+                "--network", network,
+                "--memory", "64m",
+                "--cpus", "0.25",
+                "--pids-limit", "128",
                 "--security-opt", "no-new-privileges:true",
                 "--cap-drop", "ALL",
                 "curlimages/curl:8.12.1",
@@ -259,10 +294,13 @@ public class DockerRuntime implements Runtime {
         return m.find() ? Integer.parseInt(m.group(1)) : -1;
     }
 
-    private boolean remoteTcpProbe(String target, int port) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(20),
-                "docker", "run", "--rm",
-                "--network", props.probeNetwork(),
+    private boolean tcpProbe(String network, String target, int port) {
+        Shell.Result r = docker(Duration.ofSeconds(20),
+                "run", "--rm",
+                "--network", network,
+                "--memory", "64m",
+                "--cpus", "0.25",
+                "--pids-limit", "64",
                 "--security-opt", "no-new-privileges:true",
                 "--cap-drop", "ALL",
                 "busybox:1.36",
@@ -271,15 +309,15 @@ public class DockerRuntime implements Runtime {
     }
 
     private void assertRunning(String containerId, String phase) {
-        String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+        String running = docker("inspect", "-f", "{{.State.Running}}", containerId).output();
         if (!"true".equals(running)) {
             throw new IllegalStateException("container exited " + phase + ":\n"
-                    + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+                    + docker("logs", "--tail", "50", containerId).output());
         }
     }
 
-    private static String containerNameOf(String containerId) {
-        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.Name}}", containerId);
+    private String containerNameOf(String containerId) {
+        Shell.Result r = docker("inspect", "-f", "{{.Name}}", containerId);
         if (!r.ok() || r.output() == null) {
             throw new IllegalStateException("cannot inspect container name: " + r.output());
         }
@@ -292,80 +330,56 @@ public class DockerRuntime implements Runtime {
     private void awaitWorkerRunning(ServiceEntity service, String containerId) {
         long deadline = System.nanoTime() + Duration.ofSeconds(WORKER_STARTUP_CHECK_SECONDS).toNanos();
         while (System.nanoTime() < deadline) {
-            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
+            String running = docker("inspect", "-f", "{{.State.Running}}", containerId).output();
             if (!"true".equals(running)) {
                 throw new IllegalStateException("worker exited during startup:\n"
-                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
+                        + docker("logs", "--tail", "50", containerId).output());
             }
             sleep(500);
         }
         log.info("service {} worker is running", service.name());
     }
 
-    /** Databases are ready when their TCP listener accepts connections, not on HTTP. */
-    private void awaitTcpHealthy(ServiceEntity service, String containerId, int port) {
-        String ip = ip(containerId);
-        long grace = Math.max(props.startupGraceSeconds(), DATABASE_STARTUP_GRACE_SECONDS);
-        long deadline = System.nanoTime() + Duration.ofSeconds(grace).toNanos();
-        while (System.nanoTime() < deadline) {
-            String running = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId).output();
-            if (!"true".equals(running)) {
-                throw new IllegalStateException("container exited before accepting TCP connections:\n"
-                        + Shell.run("docker", "logs", "--tail", "50", containerId).output());
-            }
-            try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress(ip, port), 2000);
-                log.info("service {} database is accepting connections at {}:{}", service.name(), ip, port);
-                return;
-            } catch (IOException ignored) {
-                // not listening yet
-            }
-            sleep(1000);
-        }
-        throw new IllegalStateException(
-                "TCP health check did not pass within " + grace + "s at " + ip + ":" + port
-                        + "\n" + Shell.run("docker", "logs", "--tail", "50", containerId).output());
-    }
-
     @Override
-    public void attach(ServiceEntity service, Deployment deployment, String containerId, List<Domain> domains, int port) {
-        // The alias is what makes the service reachable at a stable hostname on dp-apps,
-        // independent of the per-deployment container name.
-        Shell.Result r = Shell.run("docker", "network", "connect", "--alias", service.internalHost(),
-                props.dockerNetwork(), containerId);
-        if (!r.ok() && !r.output().contains("already exists")) {
-            throw new IllegalStateException("cannot attach container to " + props.dockerNetwork() + ": " + r.output());
-        }
+    public void attach(ServiceEntity service, Deployment deployment, List<String> containerIds,
+                       List<Domain> domains, int port, String network) {
+        ensureTraefikOnNetwork(network);
         if (!service.hasHttpRoute() || domains.isEmpty()) {
             log.info("service {} has no public HTTP route", service.name());
             return;
         }
         if (remote) {
             // Traefik runs beside the remote Docker daemon and discovers these labels.
-            log.info("published route {} through remote Traefik", routerName(service, deployment));
+            // Every replica carries the same router/service labels, so Traefik pools them.
+            log.info("published route {} through remote Traefik ({} replica(s))",
+                    routerName(service, deployment), containerIds.size());
             return;
         }
         // Route by container name, not IP: names are stable across daemon restarts and
-        // resolved by Docker's embedded DNS on the shared network.
-        publishRoute(deployment.id(), routerName(service, deployment), domains,
-                containerName(service, deployment), port);
+        // resolved by Docker's embedded DNS on the workspace network.
+        List<String> targets = new ArrayList<>();
+        for (int i = 0; i < containerIds.size(); i++) {
+            targets.add(containerName(service, deployment, i));
+        }
+        publishRoute(deployment.id(), routerName(service, deployment), domains, targets, port);
     }
 
     /** Writes a Traefik file-provider document. Routing is data, not nginx config. */
-    private void publishRoute(java.util.UUID deploymentId, String router, List<Domain> domains, String target, int port) {
+    private void publishRoute(java.util.UUID deploymentId, String router, List<Domain> domains,
+                              List<String> targets, int port) {
         if (remote) return;
-        if (domains == null || domains.isEmpty()) return;
+        if (domains == null || domains.isEmpty() || targets.isEmpty()) return;
         try {
             Path dir = Path.of(props.dataDir(), "traefik", "dynamic");
             Files.createDirectories(dir);
             Path tmp = dir.resolve("dp-" + deploymentId + ".tmp");
             Path targetFile = dir.resolve("dp-" + deploymentId + ".yml");
             List<String> hosts = domains.stream().map(Domain::hostname).toList();
-            Files.writeString(tmp, RouteConfig.yaml(router, hosts, target, port,
+            Files.writeString(tmp, RouteConfig.yamlTargets(router, hosts, targets, port,
                     props.traefikEntrypoint(), props.traefikTls(), props.traefikCertResolver()),
                     StandardCharsets.UTF_8);
             Files.move(tmp, targetFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            log.info("published route {} -> http://{}:{}", router, target, port);
+            log.info("published route {} -> {} backend(s) on port {}", router, targets.size(), port);
         } catch (IOException e) {
             throw new IllegalStateException("cannot publish route for deployment " + deploymentId, e);
         }
@@ -384,34 +398,35 @@ public class DockerRuntime implements Runtime {
     public void stopAndRemove(java.util.UUID deploymentId, String containerId) {
         if (deploymentId != null) deleteRoute(deploymentId);
         if (containerId == null || containerId.isBlank()) return;
-        Shell.run("docker", "network", "disconnect", "-f", props.dockerNetwork(), containerId);
-        Shell.run("docker", "stop", "-t", String.valueOf(props.drainSeconds()), containerId);
-        Shell.run("docker", "rm", "-f", containerId);
+        docker("network", "disconnect", "-f", props.dockerNetwork(), containerId);
+        docker("stop", "-t", String.valueOf(props.drainSeconds()), containerId);
+        docker("rm", "-f", containerId);
     }
 
     @Override
     public void removeImage(String image) {
         if (image == null || image.isBlank()) return;
         String prefix = props.imagePrefix();
-        if (prefix == null || prefix.isBlank()) return;
+        if (prefix == null || prefix.isBlank()) prefix = "dp";
+        prefix = prefix.trim();
         String owned = prefix.endsWith("/") ? prefix : prefix + "/";
         // Never delete an upstream image that a customer merely referenced.
         if (!image.startsWith(owned)) return;
-        Shell.Result r = Shell.run(Duration.ofSeconds(60), "docker", "image", "rm", "-f", image);
+        Shell.Result r = docker(Duration.ofSeconds(60), "image", "rm", "-f", image);
         if (!r.ok()) log.debug("image {} was not removed: {}", image, r.output());
     }
 
     @Override
     public void removeVolume(String name) {
         if (name == null || name.isBlank()) return;
-        Shell.Result r = Shell.run(Duration.ofSeconds(30), "docker", "volume", "rm", name);
+        Shell.Result r = docker(Duration.ofSeconds(30), "volume", "rm", name);
         if (!r.ok()) log.debug("volume {} was not removed: {}", name, r.output());
     }
 
     @Override
     public void removeServiceContainers(UUID serviceId) {
         if (serviceId == null) return;
-        Shell.Result r = Shell.run("docker", "ps", "-aq", "--filter", "label=dp.service=" + serviceId);
+        Shell.Result r = docker("ps", "-aq", "--filter", "label=dp.service=" + serviceId);
         if (!r.ok() || r.output() == null) return;
         for (String id : r.output().split("\\R")) {
             if (id.isBlank()) continue;
@@ -424,7 +439,7 @@ public class DockerRuntime implements Runtime {
     public void removeServiceVolumes(UUID serviceId) {
         if (serviceId == null) return;
         String prefix = volumePrefix(serviceId);
-        Shell.Result r = Shell.run("docker", "volume", "ls", "--format", "{{.Name}}");
+        Shell.Result r = docker("volume", "ls", "--format", "{{.Name}}");
         if (!r.ok() || r.output() == null) return;
         for (String name : r.output().split("\\R")) {
             String volume = name.trim();
@@ -435,7 +450,7 @@ public class DockerRuntime implements Runtime {
     @Override
     public int removeOrphanContainers(Set<UUID> liveServiceIds) {
         if (liveServiceIds == null) return 0;
-        Shell.Result r = Shell.run("docker", "ps", "-aq", "--filter", "label=dp.service");
+        Shell.Result r = docker("ps", "-aq", "--filter", "label=dp.service");
         if (!r.ok() || r.output() == null) return 0;
         int removed = 0;
         for (String id : r.output().split("\\R")) {
@@ -457,8 +472,8 @@ public class DockerRuntime implements Runtime {
         return "dp-vol-" + Slug.shortId(serviceId).substring(0, 6) + "-";
     }
 
-    private static UUID labelUuid(String containerId, String label) {
-        Shell.Result r = Shell.run("docker", "inspect", "-f",
+    private UUID labelUuid(String containerId, String label) {
+        Shell.Result r = docker("inspect", "-f",
                 "{{index .Config.Labels \"" + label + "\"}}", containerId);
         if (!r.ok() || r.output() == null) return null;
         try {
@@ -468,8 +483,8 @@ public class DockerRuntime implements Runtime {
         }
     }
 
-    private static boolean olderThan(String containerId, Duration age) {
-        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.Created}}", containerId);
+    private boolean olderThan(String containerId, Duration age) {
+        Shell.Result r = docker("inspect", "-f", "{{.Created}}", containerId);
         if (!r.ok() || r.output() == null) return false;
         try {
             return Instant.parse(r.output().trim()).isBefore(Instant.now().minus(age));
@@ -481,19 +496,55 @@ public class DockerRuntime implements Runtime {
     /** Last {@code tail} lines of a container's stdout/stderr, for the runtime logs panel. */
     @Override
     public String logs(String container, int tail) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(15), "docker", "logs", "--tail", String.valueOf(tail), container);
+        Shell.Result r = docker(Duration.ofSeconds(15), "logs", "--tail", String.valueOf(tail), container);
         return r.ok() && r.output() != null ? r.output() : "";
     }
 
     @Override
     public ContainerStats stats(String containerId) {
         if (containerId == null || containerId.isBlank()) return null;
-        Shell.Result r = Shell.run(Duration.ofSeconds(15),
-                "docker", "stats", "--no-stream", "--no-trunc",
-                "--format", "{{json .}}", containerId);
-        if (!r.ok() || r.output() == null || r.output().isBlank()) return null;
+        Map<String, ContainerStats> stats = statsBatch(List.of(containerId));
+        ContainerStats direct = stats.get(containerId);
+        return direct != null ? direct : stats.values().stream().findFirst().orElse(null);
+    }
+
+    @Override
+    public Map<String, ContainerStats> statsBatch(List<String> containerIds) {
+        if (containerIds == null || containerIds.isEmpty()) return Map.of();
+        List<String> ids = containerIds.stream()
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<String, ContainerStats> out = new LinkedHashMap<>();
+        // Keep each CLI invocation bounded; large hosts still need only a handful of processes.
+        for (int from = 0; from < ids.size(); from += 100) {
+            List<String> chunk = ids.subList(from, Math.min(ids.size(), from + 100));
+            List<String> args = new ArrayList<>(List.of(
+                    "stats", "--no-stream", "--no-trunc", "--format", "{{json .}}"));
+            args.addAll(chunk);
+            Shell.Result r = docker(Duration.ofSeconds(45), args.toArray(String[]::new));
+            if (!r.ok() || r.output() == null || r.output().isBlank()) continue;
+            for (String line : r.output().split("\\R")) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                try {
+                    JsonNode node = json.readTree(trimmed);
+                    String id = node.path("Container").asText("").trim();
+                    if (id.isEmpty()) id = node.path("ID").asText("").trim();
+                    if (id.isEmpty()) continue;
+                    ContainerStats stats = parseStats(node);
+                    if (stats != null) out.put(id, stats);
+                } catch (Exception e) {
+                    log.debug("cannot parse docker stats line: {}", e.getMessage());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static ContainerStats parseStats(JsonNode node) {
         try {
-            JsonNode node = json.readTree(r.output().trim());
             String mem = node.path("MemUsage").asText("");
             String[] memParts = mem.split(" / ", 2);
             long memory = parseBytes(memParts.length > 0 ? memParts[0] : "0");
@@ -510,7 +561,7 @@ public class DockerRuntime implements Runtime {
                     parseBytes(block.length > 1 ? block[1] : "0"),
                     parseInt(node.path("PIDs").asText("0")));
         } catch (Exception e) {
-            log.debug("cannot parse docker stats for {}: {}", containerId, e.getMessage());
+            log.debug("cannot parse docker stats: {}", e.getMessage());
             return null;
         }
     }
@@ -566,18 +617,18 @@ public class DockerRuntime implements Runtime {
     @Override
     public boolean isRunning(String containerId) {
         if (containerId == null || containerId.isBlank()) return false;
-        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{.State.Running}}", containerId);
+        Shell.Result r = docker("inspect", "-f", "{{.State.Running}}", containerId);
         return r.ok() && "true".equals(r.output().trim());
     }
 
     @Override
     public void start(String containerId) {
-        Shell.run(Duration.ofSeconds(30), "docker", "start", containerId);
+        docker(Duration.ofSeconds(30), "start", containerId);
     }
 
     @Override
     public int awaitExit(String containerId) {
-        Shell.Result r = Shell.run(Duration.ofMinutes(30), "docker", "wait", containerId);
+        Shell.Result r = docker(Duration.ofMinutes(30), "wait", containerId);
         if (!r.ok()) return -1;
         try {
             return Integer.parseInt(r.output().trim());
@@ -592,7 +643,7 @@ public class DockerRuntime implements Runtime {
     }
 
     private String inspectIp(String containerId, String preferredNetwork) {
-        Shell.Result r = Shell.run("docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", containerId);
+        Shell.Result r = docker("inspect", "-f", "{{json .NetworkSettings.Networks}}", containerId);
         if (!r.ok()) throw new IllegalStateException("cannot inspect container: " + r.output());
         try {
             Map<String, Map<String, Object>> nets = json.readValue(r.output(),
@@ -618,7 +669,7 @@ public class DockerRuntime implements Runtime {
         if (service.port() != null && service.port() > 0) return service.port();
         String img = image == null ? service.imageRef() : image;
         if (img != null) {
-            Shell.Result r = Shell.run("docker", "image", "inspect", "-f", "{{json .Config.ExposedPorts}}", img);
+            Shell.Result r = docker("image", "inspect", "-f", "{{json .Config.ExposedPorts}}", img);
             if (r.ok() && r.output().contains("/tcp")) {
                 try {
                     Map<String, Object> ports = json.readValue(r.output(),
@@ -638,7 +689,13 @@ public class DockerRuntime implements Runtime {
     }
 
     public static String containerName(ServiceEntity s, Deployment d) {
-        return "dp-" + Slug.of(s.name(), 18) + "-" + d.seq() + "-" + Slug.shortId(d.id()).substring(0, 4);
+        return containerName(s, d, 0);
+    }
+
+    public static String containerName(ServiceEntity s, Deployment d, int replicaIndex) {
+        String base = "dp-" + Slug.of(s.name(), 18) + "-" + d.seq() + "-" + Slug.shortId(d.id()).substring(0, 4);
+        int replicas = Math.max(1, s.replicas());
+        return replicas <= 1 ? base : base + "-r" + (replicaIndex + 1);
     }
 
     public static String routerName(ServiceEntity s, Deployment d) {

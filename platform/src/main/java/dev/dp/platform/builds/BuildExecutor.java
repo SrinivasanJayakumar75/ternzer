@@ -38,17 +38,22 @@ public class BuildExecutor {
     private final String buildkitCa;
     private final String buildkitCert;
     private final String buildkitKey;
+    private final boolean registryPush;
+    private final KubernetesBuildRunner kubernetesBuilds;
 
-    public BuildExecutor(DpProperties props, BuildRepo builds,
+    public BuildExecutor(DpProperties props, BuildRepo builds, KubernetesBuildRunner kubernetesBuilds,
                          @Value("${dp.buildkit-ca:}") String buildkitCa,
                          @Value("${dp.buildkit-cert:}") String buildkitCert,
-                         @Value("${dp.buildkit-key:}") String buildkitKey) {
+                         @Value("${dp.buildkit-key:}") String buildkitKey,
+                         @Value("${dp.registry-push:false}") boolean registryPush) {
         this.props = props;
         this.builds = builds;
+        this.kubernetesBuilds = kubernetesBuilds;
         this.buildSlots = new Semaphore(Math.max(1, props.buildConcurrency()));
         this.buildkitCa = buildkitCa;
         this.buildkitCert = buildkitCert;
         this.buildkitKey = buildkitKey;
+        this.registryPush = registryPush;
     }
 
     public Path logFile(UUID deploymentId) {
@@ -59,11 +64,17 @@ public class BuildExecutor {
     }
 
     public BuildResult build(ServiceEntity service, Deployment deployment) {
+        return build(service, deployment, null);
+    }
+
+    public BuildResult build(ServiceEntity service, Deployment deployment,
+                             dev.dp.platform.runtime.RuntimeNode targetNode) {
         Path work = Path.of(props.dataDir(), "builds", deployment.id().toString());
         Path logPath = logFile(deployment.id());
         UUID buildId = builds.start(service.id(), deployment.id(), logPath.toString());
-        String image = imageTag(service, deployment);
+        String image = imageTag(props.imagePrefix(), service, deployment);
         String commitSha = null;
+        String cloneUrl = null;
 
         buildSlots.acquireUninterruptibly();
         try {
@@ -72,7 +83,7 @@ public class BuildExecutor {
             Files.createDirectories(logPath.getParent());
 
             if (service.isGit()) {
-                String cloneUrl = GithubService.authenticatedCloneUrl(service.repoUrl(), service.repoToken());
+                cloneUrl = GithubService.authenticatedCloneUrl(service.repoUrl(), service.repoToken());
                 String shownUrl = GithubService.redactCloneUrl(cloneUrl);
                 List<String> clone = service.branch() == null || service.branch().isBlank()
                         ? List.of("git", "clone", "--depth", "1", cloneUrl, work.toString())
@@ -95,8 +106,22 @@ public class BuildExecutor {
             if (contextBytes > MAX_BUILD_CONTEXT_BYTES) {
                 throw new IllegalStateException("build context is larger than 1 GB");
             }
+            boolean generated = (service.dockerfilePath() == null || service.dockerfilePath().isBlank())
+                    && !Files.exists(context.resolve("Dockerfile"));
             Path dockerfile = resolveDockerfile(service, context);
-            if ("buildkit".equalsIgnoreCase(props.buildMode())) {
+            if ("kubernetes".equalsIgnoreCase(props.buildMode())) {
+                if (!registryPush) {
+                    throw new IllegalStateException(
+                            "DP_BUILD_MODE=kubernetes requires DP_REGISTRY_PUSH=true and an accessible registry");
+                }
+                String contextRel = work.relativize(context).toString().replace('\\', '/');
+                if (contextRel.isBlank()) contextRel = ".";
+                String dockerfileRel = context.relativize(dockerfile).toString().replace('\\', '/');
+                String generatedContent = generated ? Files.readString(dockerfile, StandardCharsets.UTF_8) : null;
+                String kubeContext = targetNode == null ? null : targetNode.kubeContext();
+                kubernetesBuilds.build(service, deployment, image, cloneUrl, contextRel, dockerfileRel,
+                        generatedContent, kubeContext, logPath);
+            } else if ("buildkit".equalsIgnoreCase(props.buildMode())) {
                 buildWithBuildkit(work, context, dockerfile, image, logPath);
             } else {
                 ensureBuildNetwork();
@@ -114,6 +139,7 @@ public class BuildExecutor {
                         context.toString()));
                 int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
                 if (exit != 0) throw new IllegalStateException("docker build failed (exit " + exit + ")");
+                if (registryPush) pushImage(context, logPath, image);
             }
 
             builds.finish(buildId, "SUCCEEDED", image);
@@ -132,6 +158,35 @@ public class BuildExecutor {
             } catch (Exception e) {
                 log.warn("could not clean build dir {}: {}", work, e.getMessage());
             }
+        }
+    }
+
+    /**
+     * Saves a locally-built image to an archive so it can be streamed into another
+     * runtime node with {@code docker load}. The build host's Docker environment is used.
+     */
+    public Path exportImage(String image, UUID deploymentId) {
+        Path dir = Path.of(props.dataDir(), "builds", deploymentId.toString());
+        Path archive = dir.resolve("transfer.tar");
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot prepare image archive: " + e.getMessage(), e);
+        }
+        Shell.Result r = Shell.run(Duration.ofMinutes(10), "docker", "save", "-o", archive.toString(), image);
+        if (!r.ok()) {
+            throw new IllegalStateException("docker save failed: " + r.output());
+        }
+        return archive;
+    }
+
+    /** Removes a built image tag from the build host after it has been transferred to a node. */
+    public void removeLocalImage(String image) {
+        try {
+            Shell.Result r = Shell.run(Duration.ofSeconds(60), "docker", "image", "rm", image);
+            if (!r.ok()) log.debug("build host image {} was not removed: {}", image, r.output());
+        } catch (Exception e) {
+            log.warn("could not remove build host image {}: {}", image, e.getMessage());
         }
     }
 
@@ -186,15 +241,29 @@ public class BuildExecutor {
         }
     }
 
+    private void pushImage(Path context, Path logPath, String image) {
+        int exit = Shell.stream(context, logPath, Duration.ofMinutes(10),
+                List.of("docker", "push", image));
+        if (exit != 0) throw new IllegalStateException("docker push failed (exit " + exit + ")");
+    }
+
     public static String imageTag(ServiceEntity service, Deployment deployment) {
-        String prefix = Slug.of(service.name(), 30);
-        return "dp/" + prefix + ":" + deployment.seq() + "-" + Slug.shortId(deployment.id()).substring(0, 6);
+        return imageTag("dp", service, deployment);
+    }
+
+    static String imageTag(String prefix, ServiceEntity service, Deployment deployment) {
+        String cleanPrefix = prefix == null || prefix.isBlank()
+                ? "dp"
+                : prefix.trim().replaceAll("^/+", "").replaceAll("/+$", "");
+        String name = Slug.of(service.name(), 30);
+        return cleanPrefix + "/" + name + ":" + deployment.seq() + "-"
+                + Slug.shortId(deployment.id()).substring(0, 6);
     }
 
     /**
      * Runs the Dockerfile in rootless BuildKit. BuildKit only receives the build context;
-     * it never gets the host Docker socket. The resulting image is imported into the local
-     * runtime daemon, which is a trusted operation performed by the worker.
+     * it never gets the host Docker socket. With a configured registry BuildKit pushes the
+     * result directly; otherwise the image is imported into the local runtime daemon.
      */
     private void buildWithBuildkit(Path work, Path context, Path dockerfile, String image, Path logPath) {
         String host = props.buildkitHost();
@@ -212,15 +281,19 @@ public class BuildExecutor {
             build.addAll(List.of("--tlscacert", buildkitCa, "--tlscert", buildkitCert,
                     "--tlskey", buildkitKey));
         }
+        String output = registryPush
+                ? "type=image,name=" + image + ",push=true"
+                : "type=docker,dest=" + archive + ",name=" + image;
         build.addAll(List.of(
                 "build",
                 "--frontend", "dockerfile.v0",
                 "--local", "context=" + context,
                 "--local", "dockerfile=" + dockerfile.getParent(),
                 "--opt", "filename=" + dockerfile.getFileName(),
-                "--output", "type=docker,dest=" + archive + ",name=" + image));
+                "--output", output));
         int exit = Shell.stream(context, logPath, Duration.ofMinutes(props.buildTimeoutMinutes()), build);
         if (exit != 0) throw new IllegalStateException("buildkit build failed (exit " + exit + ")");
+        if (registryPush) return;
 
         int loaded = Shell.stream(context, logPath, Duration.ofMinutes(10),
                 List.of("docker", "load", "-i", archive.toString()));

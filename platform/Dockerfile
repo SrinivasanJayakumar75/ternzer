@@ -15,6 +15,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
 
+ARG TARGETARCH=amd64
+ARG KUBECTL_VERSION=v1.31.4
+RUN curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \
+      -o /usr/local/bin/kubectl \
+ && chmod +x /usr/local/bin/kubectl
+
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=buildkitcli /usr/bin/buildctl /usr/local/bin/buildctl
 

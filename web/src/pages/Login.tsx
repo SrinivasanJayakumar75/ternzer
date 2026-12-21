@@ -10,6 +10,9 @@ export default function Login() {
   const [search] = useSearchParams();
   const plan = search.get('plan');
   const paidPlan = plan === 'hobby' || plan === 'pro' ? plan : null;
+  const rawNext = search.get('next');
+  const nextPath = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
+  const afterLogin = nextPath ?? (paidPlan ? '/billing' : '/app');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +25,7 @@ export default function Login() {
     api.publicConfig().then(setConfig).catch(() => undefined);
   }, []);
 
-  if (me) return <Navigate to={paidPlan ? '/billing' : '/app'} replace />;
+  if (me) return <Navigate to={afterLogin} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -30,7 +33,7 @@ export default function Login() {
     setBusy(true);
     try {
       signIn(await api.login(email, password));
-      navigate(paidPlan ? '/billing' : '/app');
+      navigate(afterLogin);
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -98,9 +101,7 @@ export default function Login() {
               {config?.googleEnabled && (
                 <a
                   className="btn btn-block"
-                  href={`/api/v1/auth/google/start?returnTo=${encodeURIComponent(
-                    paidPlan ? '/billing' : '/app',
-                  )}`}
+                  href={`/api/v1/auth/google/start?returnTo=${encodeURIComponent(afterLogin)}`}
                 >
                   Continue with Google
                 </a>
@@ -109,7 +110,7 @@ export default function Login() {
                 <a
                   className="btn btn-block"
                   href={`/api/v1/auth/github/start?mode=login&returnTo=${encodeURIComponent(
-                    paidPlan ? '/billing' : '/app',
+                    afterLogin,
                   )}`}
                 >
                   Continue with GitHub

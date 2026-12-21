@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ternzer-worker
+  namespace: ternzer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: ternzer
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ternzer-worker
+  template:
+    metadata:
+      labels:
+        app: ternzer-worker
+    spec:
+      serviceAccountName: ternzer-worker
+      imagePullSecrets:
+        - name: ternzer-registry
+      containers:
+        - name: worker
+          image: ghcr.io/acme/ternzer-platform:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: ternzer-config
+            - secretRef:
+                name: ternzer-env
+          env:
+            - name: DP_WORKER_ENABLED
+              value: "true"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "4"
+              memory: 4Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ternzer-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+  namespace: ternzer
+spec:
+  selector:
+    app: ternzer-worker
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ternzer-worker
+  namespace: ternzer
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ternzer-worker

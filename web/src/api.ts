@@ -210,6 +210,31 @@ export type StorageConnection = {
   createdAt: string;
 };
 export type Member = { userId: string; name: string; email: string; role: string; joinedAt: string };
+export type TeamInvitation = {
+  id: string;
+  email: string;
+  role: string;
+  invitedByEmail?: string | null;
+  expiresAt: string;
+  createdAt: string;
+};
+export type CreatedInvitation = {
+  id: string;
+  email: string;
+  role: string;
+  invitedBy?: string | null;
+  expiresAt: string;
+  emailSent: boolean;
+  inviteUrl: string;
+};
+export type InvitationPreview = {
+  teamName: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  valid: boolean;
+};
+export type AcceptedInvitation = { teamId: string; teamName: string; role: string };
 export type ApiToken = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt?: string | null };
 export type AdminMe = { platformAdmin: boolean; email?: string | null; tokenAuth: boolean };
 export type AdminTeam = {
@@ -220,6 +245,28 @@ export type AdminTeam = {
   customPlanName?: string | null;
   owners?: string | null;
   createdAt: string;
+};
+export type RuntimeNode = {
+  id: string;
+  name: string;
+  kind?: string | null;
+  kubeContext?: string | null;
+  dockerHost?: string | null;
+  tlsVerify: boolean;
+  certPath?: string | null;
+  cpuCapacity: number;
+  memoryCapacityMb: number;
+  state: string;
+  lastHeartbeatAt?: string | null;
+  lastError?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type RuntimeNodeView = {
+  node: RuntimeNode;
+  allocatedCpu: number;
+  allocatedMemoryMb: number;
+  defaultNode: boolean;
 };
 export type PublicConfig = {
   signupEnabled: boolean;
@@ -373,6 +420,21 @@ export const api = {
   addMember: (id: string, email: string, role: string) =>
     req<Member[]>(`/teams/${id}/members`, { method: 'POST', body: JSON.stringify({ email, role }) }),
   removeMember: (id: string, userId: string) => req<void>(`/teams/${id}/members/${userId}`, { method: 'DELETE' }),
+  invitations: (id: string) => req<TeamInvitation[]>(`/teams/${id}/invitations`),
+  inviteMember: (id: string, email: string, role: string) =>
+    req<CreatedInvitation>(`/teams/${id}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+  cancelInvitation: (id: string, invitationId: string) =>
+    req<void>(`/teams/${id}/invitations/${invitationId}`, { method: 'DELETE' }),
+  invitationPreview: (token: string) =>
+    req<InvitationPreview>(`/invitations/${encodeURIComponent(token)}`),
+  acceptInvitation: (token: string) =>
+    req<AcceptedInvitation>('/invitations/accept', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
   usage: (id: string) => req<Usage>(`/teams/${id}/usage`),
   billing: () => req<Billing>('/billing'),
   startCheckout: (plan: string, interval: 'month' | 'year' = 'month') =>
@@ -400,6 +462,20 @@ export const api = {
     req<void>(`/admin/teams/${teamId}/custom-plan/resume`, { method: 'POST' }),
   adminRemoveCustomPlan: (teamId: string) =>
     req<void>(`/admin/teams/${teamId}/custom-plan`, { method: 'DELETE' }),
+
+  adminRuntimeNodes: () => req<RuntimeNodeView[]>('/admin/runtime-nodes'),
+  adminCreateRuntimeNode: (body: Record<string, unknown>) =>
+    req<RuntimeNodeView>('/admin/runtime-nodes', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  adminUpdateRuntimeNode: (id: string, body: Record<string, unknown>) =>
+    req<RuntimeNodeView>(`/admin/runtime-nodes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  adminDeleteRuntimeNode: (id: string) =>
+    req<void>(`/admin/runtime-nodes/${id}`, { method: 'DELETE' }),
 };
 
 export function streamLogs(

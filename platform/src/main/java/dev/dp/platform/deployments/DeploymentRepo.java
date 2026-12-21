@@ -68,6 +68,11 @@ public class DeploymentRepo {
         return jdbc.sql("select * from deployments where status = :st order by created_at").param("st", status).query(M).list();
     }
 
+    public List<Deployment> listQueued(int limit) {
+        return jdbc.sql("select * from deployments where status = 'QUEUED' order by created_at limit :limit")
+                .param("limit", Math.max(1, limit)).query(M).list();
+    }
+
     /** Atomic claim: exactly one worker wins the transition QUEUED -> CLAIMED. */
     public boolean claim(UUID id) {
         return jdbc.sql("update deployments set status = 'CLAIMED' where id = :id and status = 'QUEUED'")

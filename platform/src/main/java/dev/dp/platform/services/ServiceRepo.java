@@ -55,7 +55,7 @@ public class ServiceRepo {
                     rs.getString("cron_expression"),
                     rs.getTimestamp("cron_next_run_at") == null ? null : rs.getTimestamp("cron_next_run_at").toInstant(),
                     rs.getBoolean("auto_deploy"),
-                    rs.getString("webhook_secret"),
+                    secrets.decrypt(rs.getString("webhook_secret")),
                     rs.getString("last_commit_sha"),
                     secrets.decrypt(rs.getString("repo_token")),
                     rs.getTimestamp("created_at").toInstant(),
@@ -102,7 +102,7 @@ public class ServiceRepo {
                 .param("cron", s.cronExpression())
                 .param("cronNext", s.cronNextRunAt() == null ? null : java.sql.Timestamp.from(s.cronNextRunAt()))
                 .param("auto", s.autoDeploy())
-                .param("whsec", s.webhookSecret())
+                .param("whsec", secrets.encrypt(s.webhookSecret()))
                 .param("lastCommit", s.lastCommitSha())
                 .param("repoToken", secrets.encrypt(s.repoToken()))
                 .query(SERVICE).single();
@@ -168,12 +168,12 @@ public class ServiceRepo {
     }
 
     public double sumAllCpu() {
-        return jdbc.sql("select coalesce(sum(greatest(cpu_limit, 0.1)), 0) from services")
+        return jdbc.sql("select coalesce(sum(greatest(cpu_limit, 0.1) * greatest(replicas, 1)), 0) from services")
                 .query(Double.class).single();
     }
 
     public int sumAllMemoryMb() {
-        return jdbc.sql("select coalesce(sum(memory_mb), 0) from services")
+        return jdbc.sql("select coalesce(sum(memory_mb * greatest(replicas, 1)), 0) from services")
                 .query(Integer.class).single();
     }
 
@@ -208,7 +208,7 @@ public class ServiceRepo {
                 .param("cron", s.cronExpression())
                 .param("cronNext", s.cronNextRunAt() == null ? null : java.sql.Timestamp.from(s.cronNextRunAt()))
                 .param("auto", s.autoDeploy())
-                .param("whsec", s.webhookSecret())
+                .param("whsec", secrets.encrypt(s.webhookSecret()))
                 .param("lastCommit", s.lastCommitSha())
                 .param("repoToken", secrets.encrypt(s.repoToken()))
                 .query(SERVICE).single();

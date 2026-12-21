@@ -2,52 +2,80 @@ package dev.dp.platform.identity;
 
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.config.DpProperties;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.sql.Timestamp;
 import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Instant;
 
-/** Small in-memory limiter for login and signup abuse. One API instance is assumed. */
+/**
+ * Shared rate limiter for login, signup, verification and reset abuse. State lives in
+ * Postgres so limits hold across every API replica instead of being per-process.
+ */
 @Component
 public class AuthRateLimiter {
 
-    private final Map<String, Deque<Long>> attempts = new ConcurrentHashMap<>();
+    private final JdbcClient jdbc;
     private final int max;
     private final long windowMs;
 
-    public AuthRateLimiter(DpProperties props) {
+    public AuthRateLimiter(DpProperties props, JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.max = Math.max(3, props.authMaxAttempts());
         this.windowMs = Duration.ofMinutes(Math.max(1, props.authWindowMinutes())).toMillis();
     }
 
     public void check(String key) {
-        Deque<Long> entries = attempts.get(key);
-        if (entries == null) return;
-        synchronized (entries) {
-            prune(entries);
-            if (entries.size() >= max) {
-                throw new ApiException(429, "too many attempts — try again later");
-            }
+        Timestamp cutoff = Timestamp.from(Instant.now().minusMillis(windowMs));
+        Boolean limited = jdbc.sql("""
+                        select exists (
+                          select 1 from auth_rate_limits
+                          where bucket_key = :key and window_start >= :cutoff and attempt_count >= :max
+                        )
+                        """)
+                .param("key", key)
+                .param("cutoff", cutoff)
+                .param("max", max)
+                .query(Boolean.class)
+                .single();
+        if (Boolean.TRUE.equals(limited)) {
+            throw new ApiException(429, "too many attempts - try again later");
         }
     }
 
     public void record(String key) {
-        Deque<Long> entries = attempts.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (entries) {
-            prune(entries);
-            entries.addLast(System.currentTimeMillis());
-        }
+        Timestamp cutoff = Timestamp.from(Instant.now().minusMillis(windowMs));
+        jdbc.sql("""
+                        insert into auth_rate_limits (bucket_key, window_start, attempt_count, updated_at)
+                        values (:key, now(), 1, now())
+                        on conflict (bucket_key) do update set
+                          attempt_count = case
+                            when auth_rate_limits.window_start < :cutoff then 1
+                            else auth_rate_limits.attempt_count + 1
+                          end,
+                          window_start = case
+                            when auth_rate_limits.window_start < :cutoff then now()
+                            else auth_rate_limits.window_start
+                          end,
+                          updated_at = now()
+                        """)
+                .param("key", key)
+                .param("cutoff", cutoff)
+                .update();
     }
 
     public void clear(String key) {
-        attempts.remove(key);
+        jdbc.sql("delete from auth_rate_limits where bucket_key = :key")
+                .param("key", key)
+                .update();
     }
 
-    private void prune(Deque<Long> entries) {
-        long cutoff = System.currentTimeMillis() - windowMs;
-        while (!entries.isEmpty() && entries.peekFirst() < cutoff) entries.removeFirst();
+    @Scheduled(fixedDelay = 3_600_000, initialDelay = 300_000)
+    public void prune() {
+        jdbc.sql("delete from auth_rate_limits where updated_at < :cutoff")
+                .param("cutoff", Timestamp.from(Instant.now().minus(Duration.ofDays(1))))
+                .update();
     }
 }

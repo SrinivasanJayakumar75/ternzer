@@ -6,6 +6,8 @@ import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.deployments.DeploymentOrchestrator;
 import dev.dp.platform.networking.Domain;
 import dev.dp.platform.networking.DomainService;
+import dev.dp.platform.runtime.RuntimeNode;
+import dev.dp.platform.runtime.RuntimeNodeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -90,10 +92,12 @@ public class ServiceController {
     private final dev.dp.platform.identity.AuthService auth;
     private final DpProperties props;
     private final dev.dp.platform.github.GithubService github;
+    private final RuntimeNodeService runtimeNodes;
 
     public ServiceController(ServiceRepo repo, DomainService domains, DeploymentOrchestrator orchestrator,
                              dev.dp.platform.common.Tenancy tenancy, dev.dp.platform.identity.AuthService auth,
-                             DpProperties props, dev.dp.platform.github.GithubService github) {
+                             DpProperties props, dev.dp.platform.github.GithubService github,
+                             RuntimeNodeService runtimeNodes) {
         this.repo = repo;
         this.domains = domains;
         this.orchestrator = orchestrator;
@@ -101,6 +105,7 @@ public class ServiceController {
         this.auth = auth;
         this.props = props;
         this.github = github;
+        this.runtimeNodes = runtimeNodes;
     }
 
     @GetMapping
@@ -130,7 +135,7 @@ public class ServiceController {
         }
         double cpuLimit = body.cpuLimit() == null ? props.serviceCpuLimit() : body.cpuLimit();
         int memoryMb = body.memoryMb() == null ? props.serviceMemoryMb() : body.memoryMb();
-        validateResources(null, cpuLimit, memoryMb);
+        validateResourceBounds(cpuLimit, memoryMb);
 
         String kind = body.kind() == null ? "APP" : body.kind().trim().toUpperCase();
         if (!List.of("APP", "WORKER", "CRON", "DATABASE").contains(kind)) {
@@ -180,6 +185,8 @@ public class ServiceController {
         repo.findByName(body.environmentId(), name).ifPresent(s -> {
             throw ApiException.conflict("service '" + name + "' already exists in this environment");
         });
+        int replicas = validateReplicas(body.replicas() == null ? 1 : body.replicas(), kind, publicPort);
+        RuntimeNode placedNode = runtimeNodes.pick(cpuLimit * replicas, memoryMb * replicas);
 
         UUID serviceId = UUID.randomUUID();
         // Keep this as Integer: autoPort() returns null to mean "detect after the image
@@ -212,7 +219,7 @@ public class ServiceController {
                 resolvedPort,
                 publicPort,
                 body.healthcheckPath() == null ? "/" : body.healthcheckPath(),
-                body.replicas() == null ? 1 : body.replicas(),
+                replicas,
                 cpuLimit,
                 memoryMb,
                 body.startCommand(),
@@ -225,6 +232,7 @@ public class ServiceController {
                 Instant.now(),
                 Instant.now());
         ServiceEntity created = repo.create(s);
+        runtimeNodes.assign(created.id(), placedNode.id());
 
         if (preset != null) {
             repo.addVolume(created.id(), "data", preset.mountPath());
@@ -247,12 +255,8 @@ public class ServiceController {
     @PatchMapping("/{id}")
     public ServiceView patch(@PathVariable UUID id, @RequestBody PatchService body) {
         ServiceEntity s = load(id);
-        boolean resourcesChanged = body.cpuLimit() != null || body.memoryMb() != null;
         double cpuLimit = body.cpuLimit() == null ? s.cpuLimit() : body.cpuLimit();
         int memoryMb = body.memoryMb() == null ? s.memoryMb() : body.memoryMb();
-        if (resourcesChanged) {
-            validateResources(s, cpuLimit, memoryMb);
-        }
         boolean autoDeploy = body.autoDeploy() == null ? s.autoDeploy() : body.autoDeploy();
         String webhookSecret = s.webhookSecret();
         if (autoDeploy && s.isGit() && (webhookSecret == null || webhookSecret.isBlank())) {
@@ -288,6 +292,12 @@ public class ServiceController {
                 }
             }
         }
+        int replicas = body.replicas() == null ? s.replicas() : body.replicas();
+        validateReplicas(replicas, s.kind(), publicPort);
+        if (body.cpuLimit() != null || body.memoryMb() != null || body.replicas() != null) {
+            validateResourceBounds(cpuLimit, memoryMb);
+            runtimeNodes.assertResize(s, cpuLimit, memoryMb, replicas);
+        }
         String repoUrl = body.repoUrl() == null ? s.repoUrl() : body.repoUrl();
         String repoToken = s.repoToken();
         if (body.repoUrl() != null && !body.repoUrl().equals(s.repoUrl())) {
@@ -313,7 +323,7 @@ public class ServiceController {
                 body.port() == null ? s.port() : autoPort(body.port()),
                 publicPort,
                 body.healthcheckPath() == null ? s.healthcheckPath() : body.healthcheckPath(),
-                body.replicas() == null ? s.replicas() : body.replicas(),
+                replicas,
                 cpuLimit,
                 memoryMb,
                 body.startCommand() == null ? s.startCommand() : body.startCommand(),
@@ -504,34 +514,26 @@ public class ServiceController {
                         "no free host TCP ports in range " + min + "-" + max));
     }
 
-    private void validateResources(ServiceEntity existing, double cpuLimit, int memoryMb) {
+    private static void validateResourceBounds(double cpuLimit, int memoryMb) {
         if (Double.isNaN(cpuLimit) || Double.isInfinite(cpuLimit) || cpuLimit < 0.1) {
             throw ApiException.badRequest("cpuLimit must be at least 0.1");
         }
         if (memoryMb < 128) {
             throw ApiException.badRequest("memoryMb must be at least 128");
         }
-        // Runtime sizing protects the host; it is not a billing/plan entitlement.
-        if (cpuLimit > props.hostCpuBudget() + 1e-9) {
-            throw ApiException.conflict("service CPU limit exceeds the platform host budget ("
-                    + props.hostCpuBudget() + " vCPU)");
+    }
+
+    static int validateReplicas(int replicas, String kind, Integer publicPort) {
+        if (replicas < 1 || replicas > 20) {
+            throw ApiException.badRequest("replicas must be between 1 and 20");
         }
-        if (memoryMb > props.hostMemoryBudgetMb()) {
-            throw ApiException.conflict("service memory exceeds the platform host budget ("
-                    + props.hostMemoryBudgetMb() + " MB)");
+        if (replicas > 1 && ("CRON".equals(kind) || "DATABASE".equals(kind))) {
+            throw ApiException.badRequest(kind.toLowerCase() + " services do not support replicas");
         }
-        double currentCpu = existing == null ? 0 : existing.cpuLimit();
-        int currentMemory = existing == null ? 0 : existing.memoryMb();
-        double nextCpu = repo.sumAllCpu() - currentCpu + cpuLimit;
-        int nextMemory = repo.sumAllMemoryMb() - currentMemory + memoryMb;
-        if (nextCpu > props.hostCpuBudget() + 1e-9) {
-            throw ApiException.conflict("platform CPU capacity is fully allocated ("
-                    + props.hostCpuBudget() + " vCPU host budget). Resize or remove a service to continue.");
+        if (replicas > 1 && publicPort != null) {
+            throw ApiException.badRequest("services with a public TCP port do not support replicas");
         }
-        if (nextMemory > props.hostMemoryBudgetMb()) {
-            throw ApiException.conflict("platform memory capacity is fully allocated ("
-                    + props.hostMemoryBudgetMb() + " MB host budget). Resize or remove a service to continue.");
-        }
+        return replicas;
     }
 
     /** 0 or negative means "auto-detect from the image's EXPOSE"; null is left to the caller. */

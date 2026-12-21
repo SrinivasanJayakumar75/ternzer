@@ -21,6 +21,7 @@ public final class Traefik {
         labels.put("traefik.enable", "true");
         labels.put("traefik.docker.network", network);
         labels.put("traefik.http.services." + router + ".loadbalancer.server.port", String.valueOf(port));
+        labels.put("traefik.http.routers." + router + ".service", router);
         labels.put("traefik.http.routers." + router + ".rule", rule(hostnames));
         labels.put("traefik.http.routers." + router + ".entrypoints", entrypoint);
         return labels;

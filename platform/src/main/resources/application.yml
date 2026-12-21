@@ -14,7 +14,11 @@ spring:
     username: ${DP_DB_USER:dp}
     password: ${DP_DB_PASSWORD:dp}
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: ${DP_DB_POOL_SIZE:10}
+  task:
+    scheduling:
+      pool:
+        size: ${DP_SCHEDULER_THREADS:4}
   mail:
     host: ${DP_SMTP_HOST:}
     port: ${DP_SMTP_PORT:587}
@@ -42,7 +46,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:
@@ -57,6 +61,24 @@ dp:
   docker-network: ${DP_DOCKER_NETWORK:dp-apps}
   probe-network: ${DP_PROBE_NETWORK:dp-probe}
   image-prefix: ${DP_IMAGE_PREFIX:dp}
+  registry-push: ${DP_REGISTRY_PUSH:false}
+  k8s:
+    kubectl: ${DP_K8S_KUBECTL:kubectl}
+    ingress-class: ${DP_K8S_INGRESS_CLASS:}
+    ingress-namespace: ${DP_K8S_INGRESS_NAMESPACE:ingress-nginx}
+    cluster-issuer: ${DP_K8S_CLUSTER_ISSUER:}
+    image-pull-secret: ${DP_K8S_IMAGE_PULL_SECRET:}
+    storage-class: ${DP_K8S_STORAGE_CLASS:}
+    volume-size: ${DP_K8S_VOLUME_SIZE:1Gi}
+    namespace-cpu-quota: ${DP_K8S_NAMESPACE_CPU_QUOTA:64}
+    namespace-memory-quota: ${DP_K8S_NAMESPACE_MEMORY_QUOTA:256Gi}
+    namespace-pod-quota: ${DP_K8S_NAMESPACE_POD_QUOTA:500}
+    restrict-egress: ${DP_K8S_RESTRICT_EGRESS:false}
+    prometheus-url: ${DP_K8S_PROMETHEUS_URL:}
+    build-namespace: ${DP_K8S_BUILD_NAMESPACE:dp-builds}
+    build-image: ${DP_K8S_BUILD_IMAGE:gcr.io/kaniko-project/executor:v1.23.2}
+    git-image: ${DP_K8S_GIT_IMAGE:alpine/git:2.45.2}
+    registry-secret: ${DP_K8S_REGISTRY_SECRET:ternzer-registry}
   drain-seconds: ${DP_DRAIN_SECONDS:5}
   startup-grace-seconds: ${DP_STARTUP_GRACE_SECONDS:120}
   max-restarts: ${DP_MAX_RESTARTS:5}
@@ -71,6 +93,7 @@ dp:
   buildkit-key: ${DP_BUILDKIT_KEY:}
   runtime-mode: ${DP_RUNTIME_MODE:local}
   worker-enabled: ${DP_WORKER_ENABLED:true}
+  worker-concurrency: ${DP_WORKER_CONCURRENCY:1}
   dashboard-url: ${DP_DASHBOARD_URL:http://localhost:3000}
   ingress-ip: ${DP_INGRESS_IP:}
   cookie-secure: ${DP_COOKIE_SECURE:false}

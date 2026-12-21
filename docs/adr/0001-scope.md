@@ -148,3 +148,12 @@ Worker `webhook_secret` values are not yet in this envelope.
 9. **API abuse controls.** Login/signup/reset are rate-limited in memory per API
    process. Add edge/rate-limit middleware and per-team API quotas for multi-instance
    deployments.
+
+---
+
+_Update (scale-ready code phase):_ multi-node scheduling with per-workspace Docker networks,
+multi-replica services, Postgres-backed auth rate limits, worker-replica locks/concurrency,
+batched metrics sampling, and email workspace invitations are now implemented. The remaining
+gaps for a 10,000-customer public launch are tracked in `docs/scale-readiness.md`, primarily
+managed Kubernetes migration, HA/off-host data services, isolated build infrastructure,
+observability, and external operational/security gates.

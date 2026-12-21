@@ -38,6 +38,11 @@
       "permanent": false
     },
     {
+      "source": "/accept-invite",
+      "destination": "https://console.ternzer.com/accept-invite",
+      "permanent": false
+    },
+    {
       "source": "/app",
       "destination": "https://console.ternzer.com/app",
       "permanent": false

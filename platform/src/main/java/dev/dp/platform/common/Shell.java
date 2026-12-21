@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /** Thin wrapper over ProcessBuilder: we shell out to the docker/git CLIs instead of embedding SDKs. */
@@ -26,8 +27,29 @@ public final class Shell {
     }
 
     public static Result run(Duration timeout, String... cmd) {
+        return run(Map.of(), timeout, cmd);
+    }
+
+    /** Runs a command with extra environment variables layered over the inherited environment. */
+    public static Result run(Map<String, String> env, Duration timeout, String... cmd) {
+        return run(env, timeout, null, cmd);
+    }
+
+    /** Runs a command, optionally feeding {@code input} to its stdin. */
+    public static Result run(Map<String, String> env, Duration timeout, String input, String... cmd) {
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder(cmd).redirectErrorStream(true);
+            if (env != null && !env.isEmpty()) builder.environment().putAll(env);
+            Process p = builder.start();
+            if (input != null) {
+                Thread.ofVirtual().start(() -> {
+                    try (var os = p.getOutputStream()) {
+                        os.write(input.getBytes(StandardCharsets.UTF_8));
+                    } catch (IOException ignored) {
+                        // process closed stdin early
+                    }
+                });
+            }
             StringBuilder sb = new StringBuilder();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;

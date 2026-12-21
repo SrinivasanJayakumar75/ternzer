@@ -1,11 +1,12 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../App';
-import { api, errMsg, Member, toast, Usage } from '../api';
+import { api, errMsg, Member, TeamInvitation, toast, Usage } from '../api';
 import { Modal } from '../components/Modal';
 
 export default function TeamMembers() {
   const { me, teamId } = useAuth();
   const [members, setMembers] = useState<Member[]>([]);
+  const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [role, setRole] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -13,6 +14,7 @@ export default function TeamMembers() {
   const [newRole, setNewRole] = useState('MEMBER');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [inviteLink, setInviteLink] = useState('');
 
   const load = useCallback(async () => {
     if (!teamId) return;
@@ -21,6 +23,11 @@ export default function TeamMembers() {
       setMembers(view.members);
       setUsage(view.usage);
       setRole(view.role);
+      if (view.role === 'OWNER' || view.role === 'ADMIN') {
+        setInvitations(await api.invitations(teamId));
+      } else {
+        setInvitations([]);
+      }
     } catch (e) {
       toast(errMsg(e), 'error');
     }
@@ -32,19 +39,32 @@ export default function TeamMembers() {
 
   const canManage = role === 'OWNER' || role === 'ADMIN';
 
-  async function add(e: FormEvent) {
+  async function invite(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      setMembers(await api.addMember(teamId!, email.trim(), newRole));
-      toast('Member added');
+      const created = await api.inviteMember(teamId!, email.trim(), newRole);
+      toast(created.emailSent ? `Invitation sent to ${created.email}` : `Invitation created for ${created.email}`);
+      setInviteLink(created.inviteUrl);
       setShowAdd(false);
       setEmail('');
+      await load();
     } catch (err) {
       setError(errMsg(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function cancel(invitation: TeamInvitation) {
+    if (!window.confirm(`Cancel the invitation for ${invitation.email}?`)) return;
+    try {
+      await api.cancelInvitation(teamId!, invitation.id);
+      toast('Invitation cancelled');
+      await load();
+    } catch (e) {
+      toast(errMsg(e), 'error');
     }
   }
 
@@ -76,6 +96,27 @@ export default function TeamMembers() {
       {!canManage && (
         <div className="note" style={{ marginBottom: 14 }}>
           Only owners and admins can invite or remove members.
+        </div>
+      )}
+
+      {inviteLink && (
+        <div className="card card-pad" style={{ marginBottom: 14 }}>
+          <div className="card-title">Invitation link</div>
+          <div className="note" style={{ marginBottom: 8 }}>
+            Share this link if email delivery is not configured. It expires in 7 days.
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <input className="input mono" readOnly value={inviteLink} />
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                void navigator.clipboard?.writeText(inviteLink);
+                toast('Invitation link copied');
+              }}
+            >
+              Copy
+            </button>
+          </div>
         </div>
       )}
 
@@ -134,6 +175,42 @@ export default function TeamMembers() {
         </div>
       )}
 
+      {canManage && invitations.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h3 className="section-title">Pending invitations</h3>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Invited by</th>
+                  <th>Expires</th>
+                  <th className="right" />
+                </tr>
+              </thead>
+              <tbody>
+                {invitations.map((inv) => (
+                  <tr key={inv.id}>
+                    <td>{inv.email}</td>
+                    <td>
+                      <span className="chip">{inv.role.toLowerCase()}</span>
+                    </td>
+                    <td className="dim">{inv.invitedByEmail || '-'}</td>
+                    <td className="dim">{new Date(inv.expiresAt).toLocaleDateString()}</td>
+                    <td className="right">
+                      <button className="btn btn-sm btn-ghost" onClick={() => void cancel(inv)}>
+                        Cancel
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {showAdd && (
         <Modal
           title="Invite a member"
@@ -143,13 +220,13 @@ export default function TeamMembers() {
               <button className="btn" onClick={() => setShowAdd(false)}>
                 Cancel
               </button>
-              <button className="btn btn-primary" onClick={add} disabled={busy || !email.trim()}>
-                {busy ? 'Adding…' : 'Add member'}
+              <button className="btn btn-primary" onClick={invite} disabled={busy || !email.trim()}>
+                {busy ? 'Sending...' : 'Send invitation'}
               </button>
             </>
           }
         >
-          <form onSubmit={add}>
+          <form onSubmit={invite}>
             {error && <div className="alert alert-error">{error}</div>}
             <div className="field">
               <label>Email address</label>
@@ -161,7 +238,10 @@ export default function TeamMembers() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <span className="field-hint">They need an existing dp account.</span>
+              <span className="field-hint">
+                They will receive an email invitation and can accept with an existing or new account
+                using this email.
+              </span>
             </div>
             <div className="field">
               <label>Role</label>

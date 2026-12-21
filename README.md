@@ -71,10 +71,12 @@ browser ──► web (React SPA) ──► api (Spring Boot) ──► Postgres
 
 ### Not in v1 (documented gaps)
 
-- Replicas > 1 (column exists, one container runs).
-- Off-host HA, multi-node scheduling, and managed database failover.
-- Email verification, SAML/enterprise SSO, and invitations by email
-  (members must already have an account). Billing is Polar, not Stripe.
+- Multi-node workload migration, multi-node ingress/load balancing, managed database
+  failover, and the managed Kubernetes runtime planned for a 10,000-customer launch.
+  Docker-node scheduling, per-workspace networks, and replicas are implemented for the
+  current phase.
+- SAML/enterprise SSO and 2FA. Email verification, password reset, and workspace email
+  invitations are implemented. Billing is Polar, not Stripe.
 - GitHub App install flow and automatic webhook creation. OAuth repo selection and private
   clones work; push triggers use a repo webhook or the polling fallback (see `docs/api.md`).
 - Separate build host for public untrusted builds. Rootless BuildKit with resource limits
@@ -333,10 +335,14 @@ $env:DP_URL = 'http://localhost:8090'; $env:DP_TOKEN = 'dev-token'   # or a dpt_
   which also proxies `/api` (buffering disabled for SSE).
 - **`api`** — Spring Boot 3.3 / Java 21, virtual threads, `JdbcClient`, Flyway. Stateless;
   session/token lookups are DB-backed. Never runs builds (`DP_WORKER_ENABLED=false`).
-- **`worker`** — the same jar with `DP_WORKER_ENABLED=true`. Claims `QUEUED` deployments
-  atomically in Postgres, shells out to `docker` (build/pull/run), health-probes on the
-  private `dp-probe` network, then attaches to `dp-apps` with a stable internal alias.
-  Public services also get a Traefik route; private services and databases do not.
+- **`worker`** - the same jar with `DP_WORKER_ENABLED=true` and optional
+  `DP_WORKER_CONCURRENCY`. Claims `QUEUED` deployments atomically in Postgres, shells out
+  to `docker` (build/pull/run) against the service's runtime node, health-probes on the
+  workspace network, and publishes routes across replicas. Periodic jobs use Postgres
+  advisory locks so multiple worker replicas are safe.
+- **Runtime nodes** - `RuntimeNodeService` resolves the assigned Docker node per service;
+  each workspace has its own Docker network. See `docs/runtime-nodes.md` for multi-node
+  setup and `docs/scale-readiness.md` for the path to a 10,000-customer Kubernetes launch.
 - **Traefik** — file provider. `RouteConfig` writes one YAML per deployment, so routing is
   atomic data, not a proxy reload. Upstreams are container names (Docker DNS), so daemon
   restarts never leave stale IPs.
@@ -349,9 +355,10 @@ QUEUED → CLAIMED → BUILDING → BUILT → DEPLOYING → STARTING → HEALTHY
 ACTIVE → SUPERSEDED (a newer deployment took traffic)
 ```
 
-**Zero-downtime cutover:** create the new container on `dp-probe`, wait for its health
-check, connect it to `dp-apps`, write the route, then drain (`SIGTERM`) and remove the old
-one. Two versions never share traffic, and nothing is restarted in place.
+**Zero-downtime cutover:** create the new replica container(s) on the workspace network,
+wait for every health check, publish the route across all replicas, then drain (`SIGTERM`)
+and remove the old deployment's containers. Two versions never share traffic, and nothing
+is restarted in place.
 
 ## Configuration
 
@@ -365,8 +372,11 @@ Environment variables (defaults in `platform/src/main/resources/application.yml`
 | `DP_DASHBOARD_URL` | `http://localhost:3000` | Where `:8090/` redirects humans |
 | `DP_APPS_DOMAIN` | `apps.localhost` | Suffix for generated hostnames |
 | `DP_INGRESS_IP` | — | Public IPv4 for apex/root domain A records |
-| `DP_DOCKER_NETWORK` | `dp-apps` | Shared service network; Traefik and stable internal DNS aliases live here |
-| `DP_PROBE_NETWORK` | `dp-probe` | Private network used for health checks |
+| `DP_DOCKER_NETWORK` | `dp-apps` | Console/Traefik network; customer containers use per-workspace `dp-team-*` networks |
+| `DP_PROBE_NETWORK` | `dp-probe` | Legacy probe network; new health probes run on the workspace network |
+| `DP_WORKER_CONCURRENCY` | `1` | Concurrent deployment loops per worker process (Compose worker defaults to 2) |
+| `DP_DB_POOL_SIZE` | `10` | Hikari connection pool size per API/worker process |
+| `DP_SCHEDULER_THREADS` | `4` | Scheduled-task pool size per process |
 | `DP_TCP_PORT_RANGE_START` / `DP_TCP_PORT_RANGE_END` | `30000` / `30999` | Host port range auto-assigned to TCP-exposed services |
 | `DP_TCP_BIND_IP` | `0.0.0.0` | Host interface for published TCP ports; use `127.0.0.1` to keep them local |
 | `DP_DATA_DIR` | `/data` | Build dirs, logs, Traefik route files |

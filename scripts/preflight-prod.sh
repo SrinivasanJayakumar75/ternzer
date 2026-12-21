@@ -143,6 +143,25 @@ if [ -z "$(get_env DP_BACKUP_REMOTE)" ]; then
   warn "DP_BACKUP_REMOTE is not set; backups will not be copied off-host"
 fi
 
+if [ "$(get_env DP_REGISTRY_PUSH)" = "true" ]; then
+  prefix=$(get_env DP_IMAGE_PREFIX)
+  if [ -z "$prefix" ] || [ "$prefix" = "dp" ]; then
+    warn "DP_REGISTRY_PUSH=true but DP_IMAGE_PREFIX is not set to your private registry repository (e.g. ghcr.io/acme/ternzer)"
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    warn "Docker is not reachable on this host; ensure the worker/buildkit and runtime nodes are logged in to DP_IMAGE_PREFIX before deploying"
+  fi
+else
+  warn "DP_REGISTRY_PUSH is false; platform-built images transfer as tar archives between build host and runtime nodes (enable a private registry for multi-node scale)"
+fi
+
+for key in DP_WORKER_CONCURRENCY DP_DB_POOL_SIZE DP_SCHEDULER_THREADS; do
+  value=$(get_env "$key")
+  if [ -n "$value" ] && ! [[ "$value" =~ ^[0-9]+$ ]]; then
+    error "$key must be a positive integer"
+  fi
+done
+
 echo "==> Validating Docker Compose"
 if ! "${COMPOSE[@]}" config -q; then
   error "docker compose config failed; fix missing or invalid production variables"

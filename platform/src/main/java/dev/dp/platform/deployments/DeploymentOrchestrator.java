@@ -10,12 +10,16 @@ import dev.dp.platform.networking.Domain;
 import dev.dp.platform.networking.DomainService;
 import dev.dp.platform.runtime.DockerRuntime;
 import dev.dp.platform.runtime.Runtime;
+import dev.dp.platform.runtime.RuntimeNetworks;
+import dev.dp.platform.runtime.RuntimeNode;
+import dev.dp.platform.runtime.RuntimeNodeService;
 import dev.dp.platform.services.ServiceEntity;
 import dev.dp.platform.services.ServiceRepo;
 import dev.dp.platform.services.Volume;
 import dev.dp.platform.storage.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,28 +43,31 @@ public class DeploymentOrchestrator {
     private final InstanceRepo instances;
     private final DomainService domains;
     private final BuildExecutor buildExecutor;
-    private final Runtime runtime;
+    private final RuntimeNodeService runtimeNodes;
     private final AuditLog audit;
     private final DpProperties props;
     private final AuthService auth;
     private final StorageService storage;
     private final AlertService alerts;
+    private final boolean registryPush;
 
     public DeploymentOrchestrator(ServiceRepo services, DeploymentRepo deployments, InstanceRepo instances,
-                                  DomainService domains, BuildExecutor buildExecutor, Runtime runtime,
+                                  DomainService domains, BuildExecutor buildExecutor, RuntimeNodeService runtimeNodes,
                                   AuditLog audit, DpProperties props, AuthService auth,
-                                  StorageService storage, AlertService alerts) {
+                                  StorageService storage, AlertService alerts,
+                                  @Value("${dp.registry-push:false}") boolean registryPush) {
         this.services = services;
         this.deployments = deployments;
         this.instances = instances;
         this.domains = domains;
         this.buildExecutor = buildExecutor;
-        this.runtime = runtime;
+        this.runtimeNodes = runtimeNodes;
         this.audit = audit;
         this.props = props;
         this.auth = auth;
         this.storage = storage;
         this.alerts = alerts;
+        this.registryPush = registryPush;
     }
 
     @Transactional
@@ -117,15 +125,26 @@ public class DeploymentOrchestrator {
             return;
         }
 
+        RuntimeNode targetNode = runtimeNodes.nodeForService(s.id());
+        Runtime runtime = runtimeNodes.runtimeForNode(targetNode);
+        String network = RuntimeNetworks.forTeam(services.teamId(s.id()).orElse(null));
+        Path imageArchive = null;
         String image = d.imageRef();
         try {
             if (s.isGit()) {
+                if ((targetNode.isKubernetes() || "kubernetes".equalsIgnoreCase(props.buildMode())) && !registryPush) {
+                    throw new IllegalStateException(
+                            "Kubernetes runtime/build mode requires DP_REGISTRY_PUSH=true and an accessible image registry");
+                }
                 deployments.markStarted(deploymentId, "BUILDING");
-                var built = buildExecutor.build(s, d);
+                var built = buildExecutor.build(s, d, targetNode);
                 image = built.image();
                 if (built.commitSha() != null) deployments.setCommitSha(deploymentId, built.commitSha());
                 deployments.setImage(deploymentId, image);
                 deployments.setStatus(deploymentId, "BUILT");
+                if (!registryPush && runtimeNodes.needsImageTransfer(targetNode)) {
+                    imageArchive = buildExecutor.exportImage(image, deploymentId);
+                }
             }
             if (image == null || image.isBlank()) {
                 throw new IllegalStateException("no image to deploy: set imageRef or connect a git repo");
@@ -145,14 +164,22 @@ public class DeploymentOrchestrator {
             // Resolve the port once, from the freshly built image: the same value must be used
             // for the container, the health check and the Traefik route. Resolving it inside
             // each step is how git services used to be probed on 8080 while listening on 3000.
-            // Pull first so EXPOSE is readable on a cold host (the built image is already local).
+            // Pull/load first so EXPOSE is readable on a cold node (the image is then local).
+            if (imageArchive != null) {
+                runtime.loadImage(imageArchive);
+                buildExecutor.removeLocalImage(image);
+            }
             runtime.ensureImage(image);
+            if (registryPush && runtimeNodes.needsImageTransfer(targetNode)) {
+                // The image is safely in the registry and pulled on the target node.
+                buildExecutor.removeLocalImage(image);
+            }
             int port = s.isBackground() ? 0 : runtime.resolvePort(s, image);
             log.info("deployment #{} of {} uses container port {}", d.seq(), s.name(),
                     s.isBackground() ? "background (none)" : port);
 
             if (s.isCron()) {
-                runCron(s, d, image, env, volumes);
+                runCron(runtime, s, d, image, env, volumes, network);
                 return;
             }
 
@@ -160,23 +187,31 @@ public class DeploymentOrchestrator {
             // database/TCP services cannot overlap old and new versions. Everything else
             // keeps the normal zero-downtime cutover below.
             if (s.publicPort() != null) {
-                stopActiveForTcpCutover(s);
+                stopActiveForTcpCutover(runtime, s);
             }
 
-            String containerId = runtime.create(s, d, env, volumes, hosts, image, port);
-            String containerName = DockerRuntime.containerName(s, d);
-            Instance instance = instances.create(new Instance(
-                    UUID.randomUUID(), deploymentId, containerId, containerName, "STARTING",
-                    null, port, 0, Instant.now(), Instant.now()));
-
             deployments.setStatus(deploymentId, "STARTING");
-            runtime.awaitHealthy(s, containerId, port);
+            int replicas = Math.max(1, s.replicas());
+            List<Instance> newInstances = new ArrayList<>();
+            List<String> containerIds = new ArrayList<>();
+            for (int index = 0; index < replicas; index++) {
+                String containerId = runtime.create(s, d, env, volumes, hosts, image, port, network, index);
+                String containerName = DockerRuntime.containerName(s, d, index);
+                Instance instance = instances.create(new Instance(
+                        UUID.randomUUID(), deploymentId, containerId, containerName, "STARTING",
+                        null, port, 0, Instant.now(), Instant.now()));
+                newInstances.add(instance);
+                containerIds.add(containerId);
+            }
+            for (int index = 0; index < newInstances.size(); index++) {
+                runtime.awaitHealthy(s, containerIds.get(index), port, network);
+                instances.setState(newInstances.get(index).id(), "RUNNING");
+            }
             deployments.markReady(deploymentId, "HEALTHY");
-            instances.setState(instance.id(), "RUNNING");
 
-            // Zero-downtime cutover: the new container only joins the public network
-            // once it is healthy, then the predecessors are drained and removed.
-            runtime.attach(s, d, containerId, hosts, port);
+            // Zero-downtime cutover: the new replicas only publish their route
+            // once all are healthy, then the predecessors are drained and removed.
+            runtime.attach(s, d, containerIds, hosts, port, network);
             for (Deployment old : deployments.listActiveByService(s.id())) {
                 for (Instance oi : instances.listByDeployment(old.id())) {
                     runtime.stopAndRemove(old.id(), oi.containerId());
@@ -208,13 +243,22 @@ public class DeploymentOrchestrator {
             }
             audit.record("deployment", deploymentId, "system", "deployment.failed",
                     Map.of("service", s.name(), "seq", d.seq(), "error", String.valueOf(e.getMessage())));
+        } finally {
+            if (imageArchive != null) {
+                try {
+                    Files.deleteIfExists(imageArchive);
+                    Files.deleteIfExists(imageArchive.getParent());
+                } catch (Exception cleanup) {
+                    log.warn("could not remove image transfer archive {}: {}", imageArchive, cleanup.getMessage());
+                }
+            }
         }
     }
 
-    private void runCron(ServiceEntity s, Deployment d, String image,
-                         Map<String, String> env, List<Volume> volumes) {
+    private void runCron(Runtime runtime, ServiceEntity s, Deployment d, String image,
+                         Map<String, String> env, List<Volume> volumes, String network) {
         deployments.markStarted(d.id(), "RUNNING");
-        String containerId = runtime.create(s, d, env, volumes, List.of(), image, 0);
+        String containerId = runtime.create(s, d, env, volumes, List.of(), image, 0, network, 0);
         Instance instance = instances.create(new Instance(
                 UUID.randomUUID(), d.id(), containerId, DockerRuntime.containerName(s, d), "RUNNING",
                 null, 0, 0, Instant.now(), Instant.now()));
@@ -248,7 +292,7 @@ public class DeploymentOrchestrator {
         }
     }
 
-    private void stopActiveForTcpCutover(ServiceEntity s) {
+    private void stopActiveForTcpCutover(Runtime runtime, ServiceEntity s) {
         for (Deployment old : deployments.listActiveByService(s.id())) {
             log.info("service {} publishes TCP port {}; stopping deployment #{} before start",
                     s.name(), s.publicPort(), old.seq());
@@ -264,6 +308,7 @@ public class DeploymentOrchestrator {
 
     public void stop(UUID deploymentId) {
         Deployment d = deployments.find(deploymentId).orElseThrow(() -> ApiException.notFound("deployment"));
+        Runtime runtime = runtimeNodes.runtimeForService(d.serviceId());
         for (Instance i : instances.listByDeployment(deploymentId)) {
             runtime.stopAndRemove(deploymentId, i.containerId());
             instances.setState(i.id(), "STOPPED");
@@ -273,6 +318,7 @@ public class DeploymentOrchestrator {
     }
 
     public void stopAll(UUID serviceId) {
+        Runtime runtime = runtimeNodes.runtimeForService(serviceId);
         for (Deployment d : deployments.listActiveByService(serviceId)) {
             for (Instance i : instances.listByDeployment(d.id())) {
                 runtime.stopAndRemove(d.id(), i.containerId());
@@ -290,6 +336,7 @@ public class DeploymentOrchestrator {
      * alone. Safe to call even when the service row is already gone.
      */
     public void destroy(UUID serviceId) {
+        Runtime runtime = runtimeNodes.runtimeForService(serviceId);
         ServiceEntity s = services.find(serviceId).orElse(null);
 
         // Remove by label first: this catches containers from interrupted rollouts and
@@ -338,6 +385,7 @@ public class DeploymentOrchestrator {
 
     /** Removes one configured volume and its Docker volume. */
     public void deleteVolume(UUID serviceId, UUID volumeId) {
+        Runtime runtime = runtimeNodes.runtimeForService(serviceId);
         ServiceEntity s = services.find(serviceId).orElseThrow(() -> ApiException.notFound("service"));
         Volume v = services.findVolume(serviceId, volumeId).orElseThrow(() -> ApiException.notFound("volume"));
         runtime.removeVolume(DockerRuntime.volumeName(s, v));

@@ -27,6 +27,8 @@ services:
 
   traefik:
     image: traefik:v3.5
+    labels:
+      dp.managed-traefik: "true"
     command:
       - --providers.file.directory=/etc/traefik/dynamic
       - --providers.file.watch=true
@@ -92,8 +94,11 @@ services:
       DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
       DP_INGRESS_IP: ${DP_INGRESS_IP:-}
       DP_DOCKER_NETWORK: dp-apps
+      DP_IMAGE_PREFIX: ${DP_IMAGE_PREFIX:-dp}
+      DP_REGISTRY_PUSH: ${DP_REGISTRY_PUSH:-false}
       DP_PROBE_NETWORK: dp-probe
       DP_WORKER_ENABLED: "false"
+      DP_DB_POOL_SIZE: ${DP_DB_POOL_SIZE:-10}
       DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
       DP_COOKIE_SECURE: ${DP_COOKIE_SECURE:-false}
       DP_SIGNUP_ENABLED: ${DP_SIGNUP_ENABLED:-true}
@@ -168,8 +173,12 @@ services:
       DP_APPS_DOMAIN: ${DP_APPS_DOMAIN:-apps.localhost}
       DP_INGRESS_IP: ${DP_INGRESS_IP:-}
       DP_DOCKER_NETWORK: dp-apps
+      DP_IMAGE_PREFIX: ${DP_IMAGE_PREFIX:-dp}
+      DP_REGISTRY_PUSH: ${DP_REGISTRY_PUSH:-false}
       DP_PROBE_NETWORK: dp-probe
       DP_WORKER_ENABLED: "true"
+      DP_WORKER_CONCURRENCY: ${DP_WORKER_CONCURRENCY:-2}
+      DP_DB_POOL_SIZE: ${DP_DB_POOL_SIZE:-10}
       DP_STARTUP_GRACE_SECONDS: ${DP_STARTUP_GRACE_SECONDS:-120}
       DP_BUILD_MEMORY_MB: ${DP_BUILD_MEMORY_MB:-2048}
       DP_BUILD_CPU_LIMIT: ${DP_BUILD_CPU_LIMIT:-2.0}

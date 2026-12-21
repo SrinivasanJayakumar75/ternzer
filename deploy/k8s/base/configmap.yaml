@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ternzer-config
+  namespace: ternzer
+data:
+  DP_ENV: production
+  DP_WORKER_ENABLED: "false"
+  DP_BUILD_MODE: buildkit
+  DP_REGISTRY_PUSH: "true"
+  DP_WORKER_CONCURRENCY: "4"
+  DP_DB_POOL_SIZE: "20"
+  DP_SCHEDULER_THREADS: "4"
+  DP_K8S_PROMETHEUS_URL: http://prometheus.monitoring.svc:9090
+  DP_K8S_INGRESS_NAMESPACE: ingress-nginx
+  DP_K8S_NAMESPACE_CPU_QUOTA: "64"
+  DP_K8S_NAMESPACE_MEMORY_QUOTA: 256Gi
+  DP_K8S_NAMESPACE_POD_QUOTA: "500"

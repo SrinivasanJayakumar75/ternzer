@@ -1,0 +1,25 @@
+# Replace console.example.com with your real console hostname and set the TLS issuer.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ternzer-console
+  namespace: ternzer
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - console.example.com
+      secretName: ternzer-console-tls
+  rules:
+    - host: console.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

@@ -1081,6 +1081,7 @@ function ServicePanel({
     healthcheckPath: service.healthcheckPath ?? '/',
     cpuLimit: String(service.cpuLimit ?? 1),
     memoryMb: String(service.memoryMb ?? 512),
+    replicas: String(service.replicas ?? 1),
     privateService: service.privateService,
     exposeTcp: service.publicPort != null,
     startCommand: service.startCommand ?? '',
@@ -1113,6 +1114,7 @@ function ServicePanel({
       healthcheckPath: service.healthcheckPath ?? '/',
       cpuLimit: String(service.cpuLimit ?? 1),
       memoryMb: String(service.memoryMb ?? 512),
+      replicas: String(service.replicas ?? 1),
       privateService: service.privateService,
       exposeTcp: service.publicPort != null,
       startCommand: service.startCommand ?? '',
@@ -1332,6 +1334,7 @@ function ServicePanel({
         healthcheckPath: settings.healthcheckPath.trim() || '/',
         cpuLimit: Number(settings.cpuLimit) || 1,
         memoryMb: Number(settings.memoryMb) || 512,
+        replicas: Number(settings.replicas) || 1,
         privateService: settings.privateService,
         exposeTcp: settings.exposeTcp,
         startCommand: settings.startCommand.trim() || undefined,
@@ -1346,6 +1349,7 @@ function ServicePanel({
         healthcheckPath: updated.service.healthcheckPath ?? '/',
         cpuLimit: String(updated.service.cpuLimit ?? 1),
         memoryMb: String(updated.service.memoryMb ?? 512),
+        replicas: String(updated.service.replicas ?? 1),
         privateService: updated.service.privateService,
         exposeTcp: updated.service.publicPort != null,
         startCommand: updated.service.startCommand ?? '',
@@ -1356,7 +1360,8 @@ function ServicePanel({
       });
       const networkingChanged =
         updated.service.privateService !== service.privateService ||
-        updated.service.publicPort !== service.publicPort;
+        updated.service.publicPort !== service.publicPort ||
+        updated.service.replicas !== service.replicas;
       if (networkingChanged) {
         const deployment = await api.deploy(service.id);
         onLogs(deployment.id, service.name);
@@ -1914,11 +1919,28 @@ function ServicePanel({
                 onChange={(e) => setSettings({ ...settings, memoryMb: e.target.value })}
               />
             </div>
+            {service.kind !== 'DATABASE' &&
+              service.kind !== 'CRON' &&
+              service.publicPort == null && (
+                <div className="field" style={{ flex: 1 }}>
+                  <label>Replicas</label>
+                  <input
+                    className="input mono"
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="20"
+                    value={settings.replicas}
+                    onChange={(e) => setSettings({ ...settings, replicas: e.target.value })}
+                  />
+                </div>
+              )}
           </div>
 
           <div className="note" style={{ marginTop: -6, marginBottom: 16 }}>
             Runtime sizing is protected by the platform host capacity budget and is not tied to your
-            billing plan.
+            billing plan. Replicas each receive the selected CPU and memory and are load-balanced on
+            the next deploy.
           </div>
 
           <div className="row" style={{ marginBottom: 16 }}>

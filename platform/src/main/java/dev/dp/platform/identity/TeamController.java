@@ -28,12 +28,17 @@ public class TeamController {
     public record TeamView(Team team, List<AuthRepo.MemberView> members, AuthService.Usage usage, String role) {
     }
 
+    public record InviteEmail(String email, String role) {
+    }
+
     private final AuthRepo repo;
     private final AuthService auth;
+    private final TeamInvitationService invitations;
 
-    public TeamController(AuthRepo repo, AuthService auth) {
+    public TeamController(AuthRepo repo, AuthService auth, TeamInvitationService invitations) {
         this.repo = repo;
         this.auth = auth;
+        this.invitations = invitations;
     }
 
     @GetMapping("/{id}")
@@ -67,6 +72,22 @@ public class TeamController {
     @DeleteMapping("/{id}/members/{userId}")
     public ResponseEntity<Void> removeMember(@PathVariable UUID id, @PathVariable UUID userId) {
         auth.removeMember(principal(), id, userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/invitations")
+    public List<TeamInvitationRepo.InvitationView> invitations(@PathVariable UUID id) {
+        return invitations.listPending(principal(), id);
+    }
+
+    @PostMapping("/{id}/invitations")
+    public TeamInvitationService.CreatedInvitation invite(@PathVariable UUID id, @RequestBody InviteEmail body) {
+        return invitations.create(principal(), id, new TeamInvitationService.InviteRequest(body.email(), body.role()));
+    }
+
+    @DeleteMapping("/{id}/invitations/{invitationId}")
+    public ResponseEntity<Void> revokeInvitation(@PathVariable UUID id, @PathVariable UUID invitationId) {
+        invitations.revoke(principal(), id, invitationId);
         return ResponseEntity.noContent().build();
     }
 

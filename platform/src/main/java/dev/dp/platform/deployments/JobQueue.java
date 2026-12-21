@@ -3,6 +3,7 @@ package dev.dp.platform.deployments;
 import dev.dp.platform.config.DpProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -23,11 +24,14 @@ public class JobQueue {
     private final DeploymentOrchestrator orchestrator;
     private final DeploymentRepo deployments;
     private final DpProperties props;
+    private final int concurrency;
 
-    public JobQueue(DeploymentOrchestrator orchestrator, DeploymentRepo deployments, DpProperties props) {
+    public JobQueue(DeploymentOrchestrator orchestrator, DeploymentRepo deployments, DpProperties props,
+                    @Value("${dp.worker-concurrency:1}") int concurrency) {
         this.orchestrator = orchestrator;
         this.deployments = deployments;
         this.props = props;
+        this.concurrency = Math.max(1, concurrency);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -36,14 +40,16 @@ public class JobQueue {
             log.info("worker disabled on this instance");
             return;
         }
-        Thread.ofVirtual().name("dp-worker").start(this::loop);
-        log.info("worker polling for queued deployments");
+        for (int i = 0; i < concurrency; i++) {
+            Thread.ofVirtual().name("dp-worker-" + (i + 1)).start(this::loop);
+        }
+        log.info("worker polling for queued deployments with {} loop(s)", concurrency);
     }
 
     private void loop() {
         while (true) {
             try {
-                List<Deployment> queued = deployments.listByStatus("QUEUED");
+                List<Deployment> queued = deployments.listQueued(25);
                 if (queued.isEmpty()) {
                     Thread.sleep(1500);
                     continue;

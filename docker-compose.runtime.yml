@@ -19,6 +19,8 @@ x-logging: &default-logging
 services:
   traefik:
     image: traefik:v3.5
+    labels:
+      dp.managed-traefik: "true"
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false

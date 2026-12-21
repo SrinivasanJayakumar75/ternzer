@@ -42,12 +42,12 @@ public class DeploymentController {
     private final DpProperties props;
     private final dev.dp.platform.common.Tenancy tenancy;
     private final InstanceRepo instances;
-    private final dev.dp.platform.runtime.DockerRuntime docker;
+    private final dev.dp.platform.runtime.RuntimeNodeService runtimeNodes;
 
     public DeploymentController(ServiceRepo services, DeploymentRepo deployments,
                                 DeploymentOrchestrator orchestrator, BuildExecutor buildExecutor,
                                 DpProperties props, dev.dp.platform.common.Tenancy tenancy,
-                                InstanceRepo instances, dev.dp.platform.runtime.DockerRuntime docker) {
+                                InstanceRepo instances, dev.dp.platform.runtime.RuntimeNodeService runtimeNodes) {
         this.services = services;
         this.deployments = deployments;
         this.orchestrator = orchestrator;
@@ -55,7 +55,7 @@ public class DeploymentController {
         this.props = props;
         this.tenancy = tenancy;
         this.instances = instances;
-        this.docker = docker;
+        this.runtimeNodes = runtimeNodes;
     }
 
     @GetMapping("/services/{serviceId}/deployments")
@@ -106,7 +106,8 @@ public class DeploymentController {
                 ? instance.containerId()
                 : instance.containerName();
         int limit = Math.min(Math.max(tail, 1), 2000);
-        String logs = docker.logs(target, limit);
+        UUID serviceId = deployments.find(id).map(Deployment::serviceId).orElse(null);
+        String logs = runtimeNodes.runtimeForService(serviceId).logs(target, limit);
         if (logs.isBlank()) {
             Path file = buildExecutor.logFile(id);
             try {

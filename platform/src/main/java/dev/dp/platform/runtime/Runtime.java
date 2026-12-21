@@ -5,6 +5,7 @@ import dev.dp.platform.networking.Domain;
 import dev.dp.platform.services.ServiceEntity;
 import dev.dp.platform.services.Volume;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,15 +23,17 @@ public interface Runtime {
      *             (run, health check, route) must use the same value or the cutover breaks.
      */
     String create(ServiceEntity service, Deployment deployment, Map<String, String> env,
-                  List<Volume> volumes, List<Domain> domains, String image, int port);
+                  List<Volume> volumes, List<Domain> domains, String image, int port, String network,
+                  int replicaIndex);
 
-    void awaitHealthy(ServiceEntity service, String containerId, int port);
+    void awaitHealthy(ServiceEntity service, String containerId, int port, String network);
 
     /**
-     * Called only after the new container is healthy. Joins the public network and
-     * publishes its route, which is what makes the cutover zero-downtime.
+     * Called only after every replica is healthy. Publishes the deployment route across
+     * all replicas, which is what makes the cutover zero-downtime.
      */
-    void attach(ServiceEntity service, Deployment deployment, String containerId, List<Domain> domains, int port);
+    void attach(ServiceEntity service, Deployment deployment, List<String> containerIds,
+                List<Domain> domains, int port, String network);
 
     void stopAndRemove(UUID deploymentId, String containerId);
 
@@ -47,14 +50,26 @@ public interface Runtime {
     /** Current CPU/memory/network counters, or null when the container is gone. */
     ContainerStats stats(String containerId);
 
+    /**
+     * Batched stats for many containers on this node in as few Docker CLI calls as
+     * possible, keyed by the container id returned by Docker.
+     */
+    Map<String, ContainerStats> statsBatch(List<String> containerIds);
+
     String ip(String containerId);
 
     int resolvePort(ServiceEntity service, String image);
 
-    /** Makes sure the image is present locally, pulling it when needed. */
+    /** Makes sure the image is present on the node, pulling it when needed. */
     void ensureImage(String image);
 
+    /** Streams an image tar produced on the build host into this node's Docker daemon. */
+    void loadImage(Path archive);
+
     void ensureNetworks();
+
+    /** True when the runtime endpoint answers. Used by the node health monitor. */
+    boolean ping();
 
     /** Removes a platform-built image. Referenced upstream images are not touched. */
     void removeImage(String image);
