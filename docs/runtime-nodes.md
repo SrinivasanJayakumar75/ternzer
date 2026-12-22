@@ -168,7 +168,16 @@ DP_K8S_BUILD_NAMESPACE=dp-builds
 DP_K8S_BUILD_IMAGE=gcr.io/kaniko-project/executor:v1.23.2
 DP_K8S_GIT_IMAGE=alpine/git:2.45.2
 DP_K8S_REGISTRY_SECRET=ternzer-registry
+DP_K8S_RUNTIME_NODE_SELECTOR=           # e.g. ternzer.io/pool=runtime (runtime Deployments/Jobs)
+DP_K8S_RUNTIME_TOLERATIONS=             # e.g. workload=runtime:NoSchedule
+DP_K8S_BUILD_NODE_SELECTOR=             # e.g. ternzer.io/pool=build (Kaniko build Jobs)
+DP_K8S_BUILD_TOLERATIONS=               # e.g. workload=build:NoSchedule
 ```
+
+Node selectors/tolerations use comma-separated compact format:
+`key=value,key2=value2` and `key=value:Effect,key:Effect`. The DigitalOcean production
+overlay sets `system`/`runtime`/`build` node-pool selectors; see
+`deploy/k8s/overlays/digitalocean/README.md`.
 
 For Kubernetes build Jobs (`DP_BUILD_MODE=kubernetes`), the worker needs a kubeconfig
 context (mounted `KUBECONFIG`) and permission to create/delete Jobs, Secrets, ConfigMaps,

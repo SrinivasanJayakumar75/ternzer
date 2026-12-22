@@ -65,14 +65,16 @@ public class RuntimeNodeService {
                               @Value("${dp.k8s.namespace-memory-quota:256Gi}") String namespaceMemoryQuota,
                               @Value("${dp.k8s.namespace-pod-quota:500}") String namespacePodQuota,
                               @Value("${dp.k8s.restrict-egress:false}") boolean restrictEgress,
-                              @Value("${dp.k8s.prometheus-url:}") String prometheusUrl) {
+                              @Value("${dp.k8s.prometheus-url:}") String prometheusUrl,
+                              @Value("${dp.k8s.runtime-node-selector:}") String runtimeNodeSelector,
+                              @Value("${dp.k8s.runtime-tolerations:}") String runtimeTolerations) {
         this.repo = repo;
         this.props = props;
         this.json = json;
         this.prometheus = prometheus;
         this.k8s = new KubernetesOptions(kubectl, ingressClass, ingressNamespace, clusterIssuer,
                 imagePullSecret, storageClass, volumeSize, namespaceCpuQuota, namespaceMemoryQuota,
-                namespacePodQuota, restrictEgress, prometheusUrl);
+                namespacePodQuota, restrictEgress, prometheusUrl, runtimeNodeSelector, runtimeTolerations);
     }
 
     public List<NodeView> views() {

@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: ternzer
+spec:
+  template:
+    spec:
+      nodeSelector:
+        ternzer.io/pool: system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: ternzer
+spec:
+  template:
+    spec:
+      nodeSelector:
+        ternzer.io/pool: system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: ternzer
+spec:
+  template:
+    spec:
+      nodeSelector:
+        ternzer.io/pool: system

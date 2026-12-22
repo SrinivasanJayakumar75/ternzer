@@ -79,6 +79,10 @@ dp:
     build-image: ${DP_K8S_BUILD_IMAGE:gcr.io/kaniko-project/executor:v1.23.2}
     git-image: ${DP_K8S_GIT_IMAGE:alpine/git:2.45.2}
     registry-secret: ${DP_K8S_REGISTRY_SECRET:ternzer-registry}
+    runtime-node-selector: ${DP_K8S_RUNTIME_NODE_SELECTOR:}
+    runtime-tolerations: ${DP_K8S_RUNTIME_TOLERATIONS:}
+    build-node-selector: ${DP_K8S_BUILD_NODE_SELECTOR:}
+    build-tolerations: ${DP_K8S_BUILD_TOLERATIONS:}
   drain-seconds: ${DP_DRAIN_SECONDS:5}
   startup-grace-seconds: ${DP_STARTUP_GRACE_SECONDS:120}
   max-restarts: ${DP_MAX_RESTARTS:5}

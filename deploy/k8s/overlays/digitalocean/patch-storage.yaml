@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ternzer-data
+  namespace: ternzer
+spec:
+  storageClassName: nfs-client
+  accessModes:
+    - ReadWriteMany

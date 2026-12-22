@@ -8,7 +8,7 @@ class KubernetesOptionsTest {
 
     @Test
     void appliesSafeDefaultsForOptionalSettings() {
-        KubernetesOptions opts = new KubernetesOptions("", "", "", "", "", "", "", "", "", "", false, "");
+        KubernetesOptions opts = new KubernetesOptions("", "", "", "", "", "", "", "", "", "", false, "", "", "");
 
         assertThat(opts.kubectl()).isEqualTo("kubectl");
         assertThat(opts.ingressNamespace()).isEqualTo("ingress-nginx");

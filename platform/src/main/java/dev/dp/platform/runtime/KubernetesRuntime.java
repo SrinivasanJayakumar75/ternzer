@@ -338,6 +338,14 @@ public class KubernetesRuntime implements Runtime {
         if (!opts.imagePullSecret().isBlank()) {
             pod.put("imagePullSecrets", list(map("name", opts.imagePullSecret())));
         }
+        Map<String, String> nodeSelector = KubernetesScheduling.nodeSelector(opts.runtimeNodeSelector());
+        if (!nodeSelector.isEmpty()) pod.put("nodeSelector", nodeSelector);
+        List<Map<String, Object>> tolerations = KubernetesScheduling.tolerations(opts.runtimeTolerations());
+        if (!tolerations.isEmpty()) {
+            List<Object> tol = new ArrayList<>();
+            tol.addAll(tolerations);
+            pod.put("tolerations", tol);
+        }
         if (volumes != null && !volumes.isEmpty()) {
             List<Object> pvcs = new ArrayList<>();
             for (Volume v : volumes) {

@@ -18,6 +18,10 @@ architecture work that must be completed outside this repository before a public
   `scripts/migrate-docker-volume-to-pvc.sh` archives a Docker volume, creates/waits for a
   PVC, and imports it through a temporary pod. Snapshot/restore scripts cover Kubernetes
   volumes; fully automated live service migration remains operator-driven.
+- DigitalOcean Kubernetes (DOKS) production overlay:
+  `deploy/k8s/overlays/digitalocean/` with node-pool placement selectors for system/runtime/
+  build pools, managed external Postgres, NFS-backed RWX `ternzer-data`, DOKS storage class
+  for customer PVCs, nginx ingress/cert-manager, Prometheus, and `scripts/doks-preflight.sh`.
 - CI workflow: `.github/workflows/ci.yml` runs backend tests, frontend build, kustomize
   manifest validation, and a Docker Compose smoke test.
 - Backup/restore tooling for Docker volumes, Kubernetes VolumeSnapshots, database restore

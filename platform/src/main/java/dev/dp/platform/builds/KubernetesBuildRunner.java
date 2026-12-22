@@ -40,6 +40,8 @@ public class KubernetesBuildRunner {
     private final String gitImage;
     private final String registrySecret;
     private final String imagePullSecret;
+    private final String buildNodeSelector;
+    private final String buildTolerations;
 
     public KubernetesBuildRunner(DpProperties props, ObjectMapper json,
                                  @Value("${dp.k8s.kubectl:kubectl}") String kubectl,
@@ -47,7 +49,9 @@ public class KubernetesBuildRunner {
                                  @Value("${dp.k8s.build-image:gcr.io/kaniko-project/executor:v1.23.2}") String buildImage,
                                  @Value("${dp.k8s.git-image:alpine/git:2.45.2}") String gitImage,
                                  @Value("${dp.k8s.registry-secret:ternzer-registry}") String registrySecret,
-                                 @Value("${dp.k8s.image-pull-secret:}") String imagePullSecret) {
+                                 @Value("${dp.k8s.image-pull-secret:}") String imagePullSecret,
+                                 @Value("${dp.k8s.build-node-selector:}") String buildNodeSelector,
+                                 @Value("${dp.k8s.build-tolerations:}") String buildTolerations) {
         this.props = props;
         this.json = json;
         this.kubectl = kubectl == null || kubectl.isBlank() ? "kubectl" : kubectl.trim();
@@ -57,6 +61,8 @@ public class KubernetesBuildRunner {
         this.gitImage = gitImage == null || gitImage.isBlank() ? "alpine/git:2.45.2" : gitImage.trim();
         this.registrySecret = registrySecret == null ? "" : registrySecret.trim();
         this.imagePullSecret = imagePullSecret == null ? "" : imagePullSecret.trim();
+        this.buildNodeSelector = buildNodeSelector == null ? "" : buildNodeSelector.trim();
+        this.buildTolerations = buildTolerations == null ? "" : buildTolerations.trim();
     }
 
     public void build(ServiceEntity service, Deployment deployment, String image,
@@ -209,6 +215,14 @@ public class KubernetesBuildRunner {
                 "volumes", volumes);
         if (!imagePullSecret.isBlank()) {
             podSpec.put("imagePullSecrets", list(map("name", imagePullSecret)));
+        }
+        Map<String, String> selector = dev.dp.platform.runtime.KubernetesScheduling.nodeSelector(buildNodeSelector);
+        if (!selector.isEmpty()) podSpec.put("nodeSelector", selector);
+        List<Map<String, Object>> tolerations = dev.dp.platform.runtime.KubernetesScheduling.tolerations(buildTolerations);
+        if (!tolerations.isEmpty()) {
+            List<Object> tol = new ArrayList<>();
+            tol.addAll(tolerations);
+            podSpec.put("tolerations", tol);
         }
         Map<String, Object> labels = map(
                 "dp.managed", "true",

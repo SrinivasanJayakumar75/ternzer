@@ -13,7 +13,9 @@ public record KubernetesOptions(
         String namespaceMemoryQuota,
         String namespacePodQuota,
         boolean restrictEgress,
-        String prometheusUrl
+        String prometheusUrl,
+        String runtimeNodeSelector,
+        String runtimeTolerations
 ) {
     public KubernetesOptions {
         kubectl = blank(kubectl) ? "kubectl" : kubectl.trim();
@@ -27,6 +29,8 @@ public record KubernetesOptions(
         namespaceMemoryQuota = blank(namespaceMemoryQuota) ? "256Gi" : namespaceMemoryQuota.trim();
         namespacePodQuota = blank(namespacePodQuota) ? "500" : namespacePodQuota.trim();
         prometheusUrl = blank(prometheusUrl) ? "" : prometheusUrl.trim().replaceAll("/+$", "");
+        runtimeNodeSelector = blank(runtimeNodeSelector) ? "" : runtimeNodeSelector.trim();
+        runtimeTolerations = blank(runtimeTolerations) ? "" : runtimeTolerations.trim();
     }
 
     private static boolean blank(String s) {
