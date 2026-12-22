@@ -14,7 +14,6 @@ ok "kubectl connected to cluster"
 
 kubectl get ingressclass nginx >/dev/null 2>&1 && ok "ingressclass nginx exists" || fail "ingressclass nginx missing (install ingress-nginx)"
 kubectl get storageclass do-block-storage >/dev/null 2>&1 && ok "do-block-storage exists" || fail "do-block-storage storageclass missing"
-kubectl get storageclass nfs-client >/dev/null 2>&1 && ok "nfs-client exists" || fail "nfs-client storageclass missing (needed for ternzer-data)"
 kubectl get clusterissuer letsencrypt-prod >/dev/null 2>&1 && ok "ClusterIssuer letsencrypt-prod exists" || fail "ClusterIssuer letsencrypt-prod missing"
 
 for ns in ternzer dp-builds; do

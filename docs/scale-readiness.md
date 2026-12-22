@@ -20,8 +20,9 @@ architecture work that must be completed outside this repository before a public
   volumes; fully automated live service migration remains operator-driven.
 - DigitalOcean Kubernetes (DOKS) production overlay:
   `deploy/k8s/overlays/digitalocean/` with node-pool placement selectors for system/runtime/
-  build pools, managed external Postgres, NFS-backed RWX `ternzer-data`, DOKS storage class
-  for customer PVCs, nginx ingress/cert-manager, Prometheus, and `scripts/doks-preflight.sh`.
+  build pools, managed external Postgres, Spaces-backed build/cron log storage (no NFS or
+  shared RWX control-plane volume), DOKS storage class for customer PVCs, nginx
+  ingress/cert-manager, Prometheus, and `scripts/doks-preflight.sh`.
 - CI workflow: `.github/workflows/ci.yml` runs backend tests, frontend build, kustomize
   manifest validation, and a Docker Compose smoke test.
 - Backup/restore tooling for Docker volumes, Kubernetes VolumeSnapshots, database restore

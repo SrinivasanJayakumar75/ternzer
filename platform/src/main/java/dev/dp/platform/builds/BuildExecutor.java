@@ -34,6 +34,7 @@ public class BuildExecutor {
 
     private final DpProperties props;
     private final BuildRepo builds;
+    private final LogStore logs;
     private final Semaphore buildSlots;
     private final String buildkitCa;
     private final String buildkitCert;
@@ -41,13 +42,15 @@ public class BuildExecutor {
     private final boolean registryPush;
     private final KubernetesBuildRunner kubernetesBuilds;
 
-    public BuildExecutor(DpProperties props, BuildRepo builds, KubernetesBuildRunner kubernetesBuilds,
+    public BuildExecutor(DpProperties props, BuildRepo builds, LogStore logs,
+                         KubernetesBuildRunner kubernetesBuilds,
                          @Value("${dp.buildkit-ca:}") String buildkitCa,
                          @Value("${dp.buildkit-cert:}") String buildkitCert,
                          @Value("${dp.buildkit-key:}") String buildkitKey,
                          @Value("${dp.registry-push:false}") boolean registryPush) {
         this.props = props;
         this.builds = builds;
+        this.logs = logs;
         this.kubernetesBuilds = kubernetesBuilds;
         this.buildSlots = new Semaphore(Math.max(1, props.buildConcurrency()));
         this.buildkitCa = buildkitCa;
@@ -75,12 +78,14 @@ public class BuildExecutor {
         String image = imageTag(props.imagePrefix(), service, deployment);
         String commitSha = null;
         String cloneUrl = null;
+        LogStore.Mirror mirror = null;
 
         buildSlots.acquireUninterruptibly();
         try {
             deleteRecursively(work);
             Files.createDirectories(work);
             Files.createDirectories(logPath.getParent());
+            mirror = logs.mirror(deployment.id(), logPath);
 
             if (service.isGit()) {
                 cloneUrl = GithubService.authenticatedCloneUrl(service.repoUrl(), service.repoToken());
@@ -151,6 +156,7 @@ public class BuildExecutor {
             builds.finish(buildId, "FAILED", null);
             throw new IllegalStateException("build io error: " + e.getMessage(), e);
         } finally {
+            if (mirror != null) mirror.close();
             buildSlots.release();
             // keep the build dir for debugging but never let it grow unbounded
             try {

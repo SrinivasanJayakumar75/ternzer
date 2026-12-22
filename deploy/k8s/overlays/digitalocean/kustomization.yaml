@@ -4,7 +4,25 @@ namespace: ternzer
 resources:
   - ../../base
 patches:
-  - path: patch-storage.yaml
   - path: patch-configmap.yaml
+  - target:
+      kind: Deployment
+      name: api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value:
+          name: data
+          emptyDir: {}
+  - target:
+      kind: Deployment
+      name: worker
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value:
+          name: data
+          emptyDir: {}
   - path: patch-kubeconfig.yaml
   - path: patch-control-plane.yaml
+  - path: patch-delete-data-pvc.yaml

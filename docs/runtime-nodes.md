@@ -172,7 +172,19 @@ DP_K8S_RUNTIME_NODE_SELECTOR=           # e.g. ternzer.io/pool=runtime (runtime 
 DP_K8S_RUNTIME_TOLERATIONS=             # e.g. workload=runtime:NoSchedule
 DP_K8S_BUILD_NODE_SELECTOR=             # e.g. ternzer.io/pool=build (Kaniko build Jobs)
 DP_K8S_BUILD_TOLERATIONS=               # e.g. workload=build:NoSchedule
+DP_LOG_STORE=                           # local (default) or spaces for shared K8s logs
+DP_SPACES_ENDPOINT=                     # e.g. https://blr1.digitaloceanspaces.com
+DP_SPACES_REGION=                       # e.g. blr1
+DP_SPACES_BUCKET=                       # e.g. ternzer-logs
+DP_SPACES_ACCESS_KEY=
+DP_SPACES_SECRET_KEY=
+DP_SPACES_PREFIX=ternzer
+DP_SPACES_PATH_STYLE=false
 ```
+
+With `DP_LOG_STORE=spaces`, build and cron logs are stored in the S3-compatible bucket as
+ordered chunks and API log/SSE endpoints read them directly; API/worker do not need a
+shared `ReadWriteMany` `/data` volume. Local mode keeps using `DP_DATA_DIR/logs`.
 
 Node selectors/tolerations use comma-separated compact format:
 `key=value,key2=value2` and `key=value:Effect,key:Effect`. The DigitalOcean production

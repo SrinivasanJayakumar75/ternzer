@@ -108,23 +108,35 @@ kubectl -n cert-manager rollout status deploy/cert-manager-webhook
 Create the ClusterIssuer with `email` and `solvers[0].http01.ingress.class: nginx`, then apply.
 Update `deploy/k8s/base/ingress.yaml` console hostname to your real domain.
 
-## 5. Shared RWX storage for `/data`
+## 5. Object storage for build/cron logs (no NFS needed)
 
-DOKS Block Storage CSI is `ReadWriteOnce` only. Install an NFS server backed by a DO Block
-Volume and the NFS subdir external provisioner, configuring StorageClass name `nfs-client`:
+DOKS Block Storage is `ReadWriteOnce`, and the DOKS overlay does not use a shared
+`ternzer-data` PVC. API and worker `/data` is an `emptyDir` for transient files, while
+build/cron logs are stored in an S3-compatible bucket (DigitalOcean Spaces).
 
-```bash
-# Example once NFS server IP/export exists:
-helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner/
-helm install nfs-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner \
-  -n nfs-provisioner --create-namespace \
-  --set nfs.server=<NFS_SERVER_IP> \
-  --set nfs.path=/exports \
-  --set storageClass.name=nfs-client
+Create a Spaces bucket, e.g. `ternzer-logs`, with access keys scoped to that bucket.
+Update `patch-configmap.yaml` for your region/bucket/prefix:
+
+```env
+DP_LOG_STORE=spaces
+DP_SPACES_ENDPOINT=https://blr1.digitaloceanspaces.com
+DP_SPACES_REGION=blr1
+DP_SPACES_BUCKET=ternzer-logs
+DP_SPACES_PREFIX=prod
+DP_SPACES_PATH_STYLE=false
 ```
 
-The overlay pins the `ternzer-data` PVC to `storageClassName: nfs-client` with `ReadWriteMany`.
-Customer PVCs use DOKS `do-block-storage` (`ReadWriteOnce`) through `DP_K8S_STORAGE_CLASS`.
+Add the credentials to `ternzer-env`:
+
+```env
+DP_SPACES_ACCESS_KEY=<spaces-access-key>
+DP_SPACES_SECRET_KEY=<spaces-secret-key>
+```
+
+The worker mirrors build logs to Spaces in chunks while building; API reads/polls those
+chunks for `/logs` and SSE streaming. Cron output is appended to the same log store.
+Customer volumes still use DOKS `do-block-storage` (`ReadWriteOnce`) via
+`DP_K8S_STORAGE_CLASS`.
 
 ## 6. Monitoring
 
@@ -160,6 +172,7 @@ kubectl -n dp-builds create secret generic ternzer-registry \
 #   DP_SECRET_KEY / DP_API_TOKEN / DP_ADMIN_TOKEN / DP_PLATFORM_ADMIN_EMAILS
 #   DP_DASHBOARD_URL / DP_APPS_DOMAIN / DP_COOKIE_SECURE=true
 #   DP_IMAGE_PREFIX=registry.digitalocean.com/ternzer
+#   DP_SPACES_ACCESS_KEY / DP_SPACES_SECRET_KEY
 #   DP_SMTP_* / DP_MAIL_FROM
 #   DP_POLAR_* (live)
 #   DP_SIGNUP_ENABLED=false

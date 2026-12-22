@@ -1,6 +1,7 @@
 package dev.dp.platform.deployments;
 
 import dev.dp.platform.builds.BuildExecutor;
+import dev.dp.platform.builds.LogStore;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.config.DpProperties;
 import dev.dp.platform.services.ServiceRepo;
@@ -39,6 +40,7 @@ public class DeploymentController {
     private final DeploymentRepo deployments;
     private final DeploymentOrchestrator orchestrator;
     private final BuildExecutor buildExecutor;
+    private final LogStore logStore;
     private final DpProperties props;
     private final dev.dp.platform.common.Tenancy tenancy;
     private final InstanceRepo instances;
@@ -46,12 +48,14 @@ public class DeploymentController {
 
     public DeploymentController(ServiceRepo services, DeploymentRepo deployments,
                                 DeploymentOrchestrator orchestrator, BuildExecutor buildExecutor,
-                                DpProperties props, dev.dp.platform.common.Tenancy tenancy,
+                                LogStore logStore, DpProperties props,
+                                dev.dp.platform.common.Tenancy tenancy,
                                 InstanceRepo instances, dev.dp.platform.runtime.RuntimeNodeService runtimeNodes) {
         this.services = services;
         this.deployments = deployments;
         this.orchestrator = orchestrator;
         this.buildExecutor = buildExecutor;
+        this.logStore = logStore;
         this.props = props;
         this.tenancy = tenancy;
         this.instances = instances;
@@ -82,12 +86,7 @@ public class DeploymentController {
     @GetMapping("/deployments/{id}/logs")
     public String logs(@PathVariable UUID id) {
         tenancy.assertDeployment(id);
-        Path file = buildExecutor.logFile(id);
-        try {
-            return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
-        } catch (Exception e) {
-            throw new IllegalStateException("cannot read logs: " + e.getMessage(), e);
-        }
+        return logStore.read(id);
     }
 
     /** Last 300 lines of container output; the UI polls this for the runtime tab. */
@@ -109,15 +108,11 @@ public class DeploymentController {
         UUID serviceId = deployments.find(id).map(Deployment::serviceId).orElse(null);
         String logs = runtimeNodes.runtimeForService(serviceId).logs(target, limit);
         if (logs.isBlank()) {
-            Path file = buildExecutor.logFile(id);
-            try {
-                if (Files.exists(file)) {
-                    String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\\R");
-                    int from = Math.max(0, lines.length - limit);
-                    logs = String.join("\n", java.util.Arrays.copyOfRange(lines, from, lines.length));
-                }
-            } catch (Exception ignored) {
-                // container logs are best effort
+            String buildLogs = logStore.read(id);
+            if (!buildLogs.isBlank()) {
+                String[] lines = buildLogs.split("\\R");
+                int from = Math.max(0, lines.length - limit);
+                logs = String.join("\n", java.util.Arrays.copyOfRange(lines, from, lines.length));
             }
         }
         if (q != null && !q.isBlank()) {
@@ -134,14 +129,18 @@ public class DeploymentController {
     public SseEmitter stream(@PathVariable UUID id) {
         tenancy.assertDeployment(id);
         SseEmitter emitter = new SseEmitter(0L);
-        Path file = buildExecutor.logFile(id);
-        Thread.ofVirtual().name("logs-" + id).start(() -> follow(id, file, emitter));
+        Thread.ofVirtual().name("logs-" + id).start(() -> follow(id, emitter));
         return emitter;
     }
 
-    private void follow(UUID id, Path file, SseEmitter emitter) {
+    private void follow(UUID id, SseEmitter emitter) {
+        if (logStore.shared()) {
+            followShared(id, emitter);
+            return;
+        }
         long position = 0;
         try {
+            Path file = buildExecutor.logFile(id);
             while (true) {
                 if (Files.exists(file)) {
                     try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
@@ -153,13 +152,7 @@ public class DeploymentController {
                         position = raf.getFilePointer();
                     }
                 }
-                Deployment d = deployments.find(id).orElse(null);
-                if (d == null || d.terminal()) {
-                    emitter.send(SseEmitter.event().name("status")
-                            .data(d == null ? "DELETED" : d.status()));
-                    emitter.complete();
-                    return;
-                }
+                if (finishIfTerminal(id, emitter)) return;
                 Thread.sleep(400);
             }
         } catch (InterruptedException e) {
@@ -173,6 +166,56 @@ public class DeploymentController {
                 // already closed
             }
         }
+    }
+
+    private void followShared(UUID id, SseEmitter emitter) {
+        int sent = 0;
+        try {
+            while (true) {
+                String content = logStore.read(id);
+                if (content.length() > sent) {
+                    String delta = content.substring(sent);
+                    int newline = delta.lastIndexOf('\n');
+                    if (newline >= 0) {
+                        for (String line : delta.substring(0, newline).split("\\R", -1)) {
+                            emitter.send(SseEmitter.event().name("log").data(line));
+                        }
+                        sent += newline + 1;
+                    }
+                }
+                if (finishIfTerminal(id, emitter)) {
+                    String contentAfter = logStore.read(id);
+                    if (contentAfter.length() > sent) {
+                        String delta = contentAfter.substring(sent);
+                        for (String line : delta.split("\\R", -1)) {
+                            emitter.send(SseEmitter.event().name("log").data(line));
+                        }
+                    }
+                    return;
+                }
+                Thread.sleep(1000);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            emitter.complete();
+        } catch (Exception e) {
+            log.debug("shared log stream for {} closed: {}", id, e.getMessage());
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // already closed
+            }
+        }
+    }
+
+    private boolean finishIfTerminal(UUID id, SseEmitter emitter) throws Exception {
+        Deployment d = deployments.find(id).orElse(null);
+        if (d == null || d.terminal()) {
+            emitter.send(SseEmitter.event().name("status").data(d == null ? "DELETED" : d.status()));
+            emitter.complete();
+            return true;
+        }
+        return false;
     }
 
     @PostMapping("/deployments/{id}/rollback")

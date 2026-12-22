@@ -1,6 +1,7 @@
 package dev.dp.platform.deployments;
 
 import dev.dp.platform.builds.BuildExecutor;
+import dev.dp.platform.builds.LogStore;
 import dev.dp.platform.common.ApiException;
 import dev.dp.platform.common.AuditLog;
 import dev.dp.platform.config.DpProperties;
@@ -43,6 +44,7 @@ public class DeploymentOrchestrator {
     private final InstanceRepo instances;
     private final DomainService domains;
     private final BuildExecutor buildExecutor;
+    private final LogStore logStore;
     private final RuntimeNodeService runtimeNodes;
     private final AuditLog audit;
     private final DpProperties props;
@@ -52,7 +54,8 @@ public class DeploymentOrchestrator {
     private final boolean registryPush;
 
     public DeploymentOrchestrator(ServiceRepo services, DeploymentRepo deployments, InstanceRepo instances,
-                                  DomainService domains, BuildExecutor buildExecutor, RuntimeNodeService runtimeNodes,
+                                  DomainService domains, BuildExecutor buildExecutor, LogStore logStore,
+                                  RuntimeNodeService runtimeNodes,
                                   AuditLog audit, DpProperties props, AuthService auth,
                                   StorageService storage, AlertService alerts,
                                   @Value("${dp.registry-push:false}") boolean registryPush) {
@@ -61,6 +64,7 @@ public class DeploymentOrchestrator {
         this.instances = instances;
         this.domains = domains;
         this.buildExecutor = buildExecutor;
+        this.logStore = logStore;
         this.runtimeNodes = runtimeNodes;
         this.audit = audit;
         this.props = props;
@@ -282,14 +286,7 @@ public class DeploymentOrchestrator {
 
     private void appendCronLog(UUID deploymentId, String logs) {
         if (logs == null || logs.isBlank()) return;
-        try {
-            Path file = Path.of(props.dataDir(), "logs", deploymentId + ".log");
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, "\n--- runtime output ---\n" + logs + "\n",
-                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (Exception e) {
-            log.warn("could not persist cron output for {}: {}", deploymentId, e.getMessage());
-        }
+        logStore.append(deploymentId, "\n--- runtime output ---\n" + logs + "\n");
     }
 
     private void stopActiveForTcpCutover(Runtime runtime, ServiceEntity s) {
@@ -351,7 +348,7 @@ public class DeploymentOrchestrator {
         for (Deployment d : history) {
             runtime.stopAndRemove(d.id(), null);
             try {
-                Files.deleteIfExists(Path.of(props.dataDir(), "logs", d.id() + ".log"));
+                logStore.delete(d.id());
                 deleteRecursively(Path.of(props.dataDir(), "builds", d.id().toString()));
             } catch (Exception e) {
                 log.warn("cleanup of build files for {} failed: {}", d.id(), e.getMessage());
