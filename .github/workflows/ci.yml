@@ -40,8 +40,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Kubernetes kustomize output
         run: |
-          curl -fsSL https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kubectl -o /usr/local/bin/kubectl
-          chmod +x /usr/local/bin/kubectl
+          curl -fsSL https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kubectl -o /tmp/kubectl
+          chmod +x /tmp/kubectl
+          sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
           kubectl kustomize deploy/k8s > /dev/null
           kubectl kustomize deploy/k8s/overlays/single-vps > /dev/null
           kubectl kustomize deploy/k8s/overlays/beta-4gb > /dev/null
@@ -52,15 +53,33 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Create CI env file
+        run: |
+          cat > .env.ci <<'EOF'
+          DP_DB_PASSWORD=dp
+          DP_API_TOKEN=dev-token
+          DP_DASHBOARD_URL=http://localhost:3000
+          DP_APPS_DOMAIN=apps.localhost
+          DP_INGRESS_IP=
+          DP_SIGNUP_ENABLED=true
+          DP_COOKIE_SECURE=false
+          DP_TCP_BIND_IP=0.0.0.0
+          DP_SECRET_KEY=
+          DP_MAIL_FROM=no-reply@ternzer.local
+          DP_SMTP_HOST=mailpit
+          DP_SMTP_PORT=1025
+          DP_SMTP_AUTH=false
+          DP_SMTP_STARTTLS=false
+          EOF
       - name: Build and start local stack
-        run: docker compose --profile dev --env-file .env.local up -d --build
+        run: docker compose --profile dev --env-file .env.ci up -d --build
       - name: Wait for API health
         run: |
           for i in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:8090/actuator/health >/dev/null 2>&1; then exit 0; fi
             sleep 3
           done
-          docker compose --profile dev --env-file .env.local logs api worker
+          docker compose --profile dev --env-file .env.ci logs api worker
           exit 1
       - name: Smoke test
         run: |
@@ -69,4 +88,4 @@ jobs:
             sh scripts/smoke-test.sh
       - name: Stop stack
         if: always()
-        run: docker compose --profile dev --env-file .env.local down -v
+        run: docker compose --profile dev --env-file .env.ci down -v
