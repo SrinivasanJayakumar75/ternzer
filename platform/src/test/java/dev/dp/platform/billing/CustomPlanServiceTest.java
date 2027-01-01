@@ -51,6 +51,7 @@ class CustomPlanServiceTest {
         assertThat(view.priceMinor()).isEqualTo(5_000_000L);
         assertThat(view.bandwidthLimitBytes()).isEqualTo(BANDWIDTH);
         assertThat(view.serviceLimit()).isEqualTo(50);
+        assertThat(view.domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
         assertThat(view.billingInterval()).isEqualTo("month");
         assertThat(view.status()).isEqualTo("active");
         verify(trials).activateTeam(teamId, "custom");

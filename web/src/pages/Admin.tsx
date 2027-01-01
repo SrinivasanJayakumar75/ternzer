@@ -11,7 +11,6 @@ type FormState = {
   projectLimit: string;
   serviceLimit: string;
   bandwidthGb: string;
-  domainLimit: string;
   contractStart: string;
   contractEnd: string;
   nextInvoiceAt: string;
@@ -27,7 +26,6 @@ const DEFAULT_FORM: FormState = {
   projectLimit: '100',
   serviceLimit: '30',
   bandwidthGb: '25',
-  domainLimit: '20',
   contractStart: '',
   contractEnd: '',
   nextInvoiceAt: '',
@@ -55,7 +53,6 @@ function fromView(view: CustomPlanInfo): FormState {
     projectLimit: String(view.projectLimit),
     serviceLimit: String(view.serviceLimit),
     bandwidthGb: String(Number((view.bandwidthLimitBytes / (1024 * 1024 * 1024)).toFixed(2))),
-    domainLimit: String(view.domainLimit),
     contractStart: view.contractStart ?? '',
     contractEnd: view.contractEnd ?? '',
     nextInvoiceAt: toLocalDateTime(view.nextInvoiceAt),
@@ -75,7 +72,6 @@ function toPayload(form: FormState): Record<string, unknown> {
     serviceLimit: num(form.serviceLimit),
     bandwidthLimitBytes:
       form.bandwidthGb.trim() === '' ? null : Math.round(Number(form.bandwidthGb) * 1024 * 1024 * 1024),
-    domainLimit: num(form.domainLimit),
     contractStart: form.contractStart || null,
     contractEnd: form.contractEnd || null,
     nextInvoiceAt: form.nextInvoiceAt ? new Date(form.nextInvoiceAt).toISOString() : null,
@@ -798,18 +794,6 @@ export default function Admin() {
                 />
               </div>
               <div className="field">
-                <label>Custom domains limit</label>
-                <input
-                  className="input"
-                  required
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={form.domainLimit}
-                  onChange={(e) => update('domainLimit', e.target.value)}
-                />
-              </div>
-              <div className="field">
                 <label>Monthly bandwidth (GB)</label>
                 <input
                   className="input"
@@ -871,7 +855,8 @@ export default function Admin() {
               </button>
               <span className="note">
                 Saving assigns the workspace to the custom invoice plan and resumes it if it was
-                suspended. Plans differ by projects, services, monthly bandwidth, and domains.
+                suspended. Plans differ by projects, services, and monthly bandwidth; custom
+                domains are unlimited on every plan.
               </span>
             </div>
           </form>

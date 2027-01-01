@@ -1,5 +1,5 @@
 const CUSTOM_FEATURES = [
-  'Custom projects, services, domains, and bandwidth caps',
+  'Custom projects, services, and bandwidth caps',
   'Higher project, service, and bandwidth limits',
   'Onboarding and support',
   'Invoice or annual billing',

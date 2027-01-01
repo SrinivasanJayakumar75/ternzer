@@ -436,15 +436,15 @@ The launch pricing is deliberately flat so a single VPS cannot be oversold by on
 
 | Plan | Price | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|---|
-| Free trial | ₹0 for 7 days | 1 | 3 | 1 GB | 1 |
-| Hobby | ₹385/month or ₹4,620/year | 10 | 7 | 7 GB | 3 |
-| Pro | ₹1,795/month or ₹21,540/year | 100 | 30 | 25 GB | 20 |
+| Free trial | ₹0 for 7 days | 1 | 3 | 1 GB | Unlimited |
+| Hobby | ₹385/month or ₹4,620/year | 10 | 7 | 7 GB | Unlimited |
+| Pro | ₹1,795/month or ₹21,540/year | 100 | 30 | 25 GB | Unlimited |
 
-New workspaces get a **7-day trial** with **1 project, 3 services, 1 GB bandwidth/month, and 1 domain**. When the trial ends, services stop until the workspace subscribes. Paid plans are billed monthly or yearly from the day of subscription; there is no second trial.
+New workspaces get a **7-day trial** with **1 project, 3 services, 1 GB bandwidth/month, and unlimited custom domains**. When the trial ends, services stop until the workspace subscribes. Paid plans are billed monthly or yearly from the day of subscription; there is no second trial.
 
 Bandwidth is outbound traffic from running service containers, measured from Docker network TX counters on the worker. It resets at 00:00 UTC on the 1st of each calendar month and applies to both monthly and yearly subscriptions. There are no metered overage charges: reaching the cap blocks the workspace (`teams.bandwidth_blocked_at`), stops its services, and automatically resumes them after the reset or a plan upgrade with more bandwidth. Usage is approximate platform-level accounting, not proxy/CDN-grade billing.
 
-CPU and RAM are **not plan limits**. Plans differ only by projects, services, bandwidth, and domains. Runtime sizing is protected on the host: new services default to `0.5 vCPU / 512 MB`, and total allocations across all services must fit `DP_HOST_CPU_BUDGET` / `DP_HOST_MEMORY_BUDGET_MB` so a workspace cannot exhaust the VPS.
+CPU and RAM are **not plan limits**. Plans differ only by projects, services, and bandwidth. Custom domains are unlimited on every plan. Runtime sizing is protected on the host: new services default to `0.5 vCPU / 512 MB`, and total allocations across all services must fit `DP_HOST_CPU_BUDGET` / `DP_HOST_MEMORY_BUDGET_MB` so a workspace cannot exhaust the VPS.
 
 Polar is the merchant of record. Indian customers are charged INR; other countries fall back to the product's USD price, selected by Polar from the customer IP. Custom plans for higher limits and invoice billing are handled by contact, not self-serve checkout.
 
@@ -506,7 +506,6 @@ scripts/custom-plan.sh set <team-id> '{
   "projectLimit": 50,
   "serviceLimit": 50,
   "bandwidthLimitBytes": 107374182400,
-  "domainLimit": 25,
   "contractStart": "2026-12-16",
   "contractEnd": "2027-03-31",
   "nextInvoiceAt": "2027-01-01T00:00:00Z",
@@ -529,7 +528,7 @@ The customer's Billing page shows the custom plan price, billing interval, contr
 invoice details and hard caps instead of Polar checkout. The Usage page shows projects,
 services, and monthly bandwidth usage against the custom limits, marked as flat-rate (usage
 does not alter the invoice). Polar checkout, portal and webhooks are ignored for custom-plan
-teams. Projects, services, monthly bandwidth and custom domains are enforced; object-storage
+teams. Projects, services, and monthly bandwidth are enforced (custom domains are unlimited); object-storage
 quotas, build-minute caps and managed database backup storage quotas are not yet implemented,
 so do not promise them in a custom contract.
 

@@ -45,6 +45,6 @@ public class PlanResolver {
                 plan.projectLimit(),
                 plan.serviceLimit(),
                 plan.bandwidthLimitBytes(),
-                plan.domainLimit());
+                PlanLimits.UNLIMITED_DOMAINS);
     }
 }

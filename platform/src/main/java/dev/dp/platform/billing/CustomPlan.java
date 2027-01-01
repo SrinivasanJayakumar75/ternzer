@@ -26,7 +26,7 @@ public record CustomPlan(
     public CustomPlanView view() {
         return new CustomPlanView(
                 name, priceMinor, currency, billingInterval, status,
-                projectLimit, serviceLimit, bandwidthLimitBytes, domainLimit,
+                projectLimit, serviceLimit, bandwidthLimitBytes, PlanLimits.UNLIMITED_DOMAINS,
                 contractStart, contractEnd, nextInvoiceAt, invoiceNote);
     }
 }

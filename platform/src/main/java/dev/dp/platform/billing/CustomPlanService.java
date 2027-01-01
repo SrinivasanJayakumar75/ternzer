@@ -130,7 +130,7 @@ public class CustomPlanService {
         long bandwidthLimitBytes = r.bandwidthLimitBytes() == null
                 ? (existing == null ? PlanLimits.DEFAULT_CUSTOM_BANDWIDTH_BYTES : existing.bandwidthLimitBytes())
                 : requiredLong(r.bandwidthLimitBytes(), "bandwidthLimitBytes", 1, MAX_BANDWIDTH_BYTES);
-        int domainLimit = requiredInt(r.domainLimit(), "domainLimit", 0, MAX_DOMAINS);
+        int domainLimit = PlanLimits.UNLIMITED_DOMAINS;
 
         if (r.contractStart() != null && r.contractEnd() != null && r.contractEnd().isBefore(r.contractStart())) {
             throw ApiException.badRequest("contractEnd cannot be before contractStart");
@@ -158,7 +158,7 @@ public class CustomPlanService {
         payload.put("projectLimit", p.projectLimit());
         payload.put("serviceLimit", p.serviceLimit());
         payload.put("bandwidthLimitBytes", p.bandwidthLimitBytes());
-        payload.put("domainLimit", p.domainLimit());
+        payload.put("domainLimit", PlanLimits.UNLIMITED_DOMAINS);
         payload.put("status", p.status());
         return payload;
     }

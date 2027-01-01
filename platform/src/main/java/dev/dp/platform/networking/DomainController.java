@@ -71,12 +71,6 @@ public class DomainController {
         if (service.privateService()) {
             throw ApiException.conflict("this service is private and has no public HTTP route");
         }
-        UUID teamId = tenancy.teamId();
-        var usage = auth.usage(teamId);
-        if (repo.countCustomByTeam(teamId) >= usage.domainLimit()) {
-            throw ApiException.conflict("custom domain limit reached (" + usage.domainLimit()
-                    + " on the " + usage.planName() + " plan)");
-        }
         return domains.addCustom(serviceId, body.hostname());
     }
 

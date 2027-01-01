@@ -227,7 +227,7 @@ Services store the last observed/deployed SHA in `lastCommitSha`, and each deplo
 
 Hobby is ₹385/month or ₹4,620/year and Pro is ₹1,795/month or ₹21,540/year, billed by Polar. New workspaces
 get a separate app-managed 7-day trial with 1 project, 3 services, 1 GB monthly bandwidth,
-and 1 domain. When it expires, services stop until a subscription is active. Billing state
+and unlimited custom domains. When it expires, services stop until a subscription is active. Billing state
 is per team (the team is the billing account). `teams.plan` is the entitlement source of
 truth: `trial`, `hobby`, or `pro` while active; `expired` when trial/payment expires
 (blocked until subscribing). There is no public Free plan. Fixed caps are enforced
@@ -235,9 +235,9 @@ server-side:
 
 | Plan | Projects | Services | Bandwidth/month | Custom domains |
 |---|---|---|---|---|
-| `trial` | 1 | 3 | 1 GB | 1 |
-| `hobby` | 10 | 7 | 7 GB | 3 |
-| `pro` | 100 | 30 | 25 GB | 20 |
+| `trial` | 1 | 3 | 1 GB | Unlimited |
+| `hobby` | 10 | 7 | 7 GB | Unlimited |
+| `pro` | 100 | 30 | 25 GB | Unlimited |
 
 Bandwidth is outbound container traffic measured by the worker from Docker network TX
 counters and resets on the 1st of each calendar month (UTC). Reaching the cap sets

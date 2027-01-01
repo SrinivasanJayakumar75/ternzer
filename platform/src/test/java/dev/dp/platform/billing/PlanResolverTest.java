@@ -37,7 +37,7 @@ class PlanResolverTest {
         assertThat(resolved.limits().projectLimit()).isEqualTo(50);
         assertThat(resolved.limits().serviceLimit()).isEqualTo(50);
         assertThat(resolved.limits().bandwidthLimitBytes()).isEqualTo(bandwidth);
-        assertThat(resolved.limits().domainLimit()).isEqualTo(25);
+        assertThat(resolved.limits().domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
         assertThat(resolved.custom().view().priceMinor()).isEqualTo(5_000_000L);
     }
 

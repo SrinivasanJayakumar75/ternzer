@@ -84,7 +84,7 @@ function softwareApplication() {
         price: '385',
         priceCurrency: 'INR',
         url: `${SITE_URL}/pricing`,
-        description: 'Hobby plan with 10 projects, 7 services, 7 GB monthly bandwidth and 3 custom domains; monthly price shown, billed monthly or yearly.',
+        description: 'Hobby plan with 10 projects, 7 services, 7 GB monthly bandwidth and unlimited custom domains; monthly price shown, billed monthly or yearly.',
       },
       {
         '@type': 'Offer',
@@ -92,7 +92,7 @@ function softwareApplication() {
         price: '1795',
         priceCurrency: 'INR',
         url: `${SITE_URL}/pricing`,
-        description: 'Pro plan with 100 projects, 30 services, 25 GB monthly bandwidth and 20 custom domains; monthly price shown, billed monthly or yearly.',
+        description: 'Pro plan with 100 projects, 30 services, 25 GB monthly bandwidth and unlimited custom domains; monthly price shown, billed monthly or yearly.',
       },
     ],
   };

@@ -16,7 +16,7 @@ import '../marketing.css';
 const HOBBY_FEATURES = [
   '10 projects and 7 services',
   '7 GB monthly bandwidth',
-  '3 custom domains with DNS checks',
+  'Unlimited custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
   'Live logs and health checks',
@@ -25,7 +25,7 @@ const HOBBY_FEATURES = [
 const PRO_FEATURES = [
   '100 projects and 30 services',
   '25 GB monthly bandwidth',
-  '20 custom domains with DNS checks',
+  'Unlimited custom domains with DNS checks',
   'Push-to-deploy on every commit',
   'Zero-downtime releases and rollbacks',
   'Live logs, health checks, and metrics',
@@ -37,7 +37,7 @@ const COMPARE = [
   { label: 'Projects', hobby: '10', pro: '100' },
   { label: 'Services', hobby: '7', pro: '30' },
   { label: 'Bandwidth per month', hobby: '7 GB', pro: '25 GB' },
-  { label: 'Custom domains', hobby: '3', pro: '20' },
+  { label: 'Custom domains', hobby: 'Unlimited', pro: 'Unlimited' },
   { label: 'Workspace trial', hobby: '—', pro: '—' },
   { label: 'Hard caps, no overage bills', hobby: 'Yes', pro: 'Yes' },
 ];

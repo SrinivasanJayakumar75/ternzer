@@ -519,13 +519,13 @@ and save. The same page can suspend, resume, or remove the custom plan. The scri
 useful for automation and does the same thing.
 
 Use `scripts/custom-plan.sh set <team-id> '<json>'` with the negotiated name, `priceMinor`,
-`currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), project/service/domain limits,
+`currency` (`inr`/`usd`), `billingInterval` (`month`/`year`), project/service limits,
 `bandwidthLimitBytes`, contract dates, `nextInvoiceAt`, and `invoiceNote`. The API validates
 limits, stores the plan, assigns
 `teams.plan='custom'`, resumes a suspended workspace, and writes an audit event. `suspend`,
 `resume`, and `remove` are in the same script. See README "Custom plans (invoice customers)"
 for a full JSON example and current enforcement scope (projects, services, monthly outbound
-bandwidth, domains; object storage quotas and managed database backup storage are not yet
+bandwidth; custom domains are unlimited; object storage quotas and managed database backup storage are not yet
 enforced).
 
 ## Troubleshooting

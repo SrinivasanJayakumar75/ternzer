@@ -18,13 +18,13 @@ const SECTIONS = [
       <>
         <p>
           You need a Ternzer account and a workspace. Sign in at the console, or ask a workspace
-          owner to add you as a member. Your plan controls projects, services, monthly outbound
-          bandwidth, and custom domains.
+          owner to add you as a member. Your plan controls projects, services, and monthly
+          outbound bandwidth. Custom domains are unlimited on every plan.
         </p>
         <ul>
-          <li>7-day trial: 1 project, 3 services, 1 GB bandwidth/month, 1 domain.</li>
-          <li>Hobby: 10 projects, 7 services, 7 GB bandwidth/month, 3 domains.</li>
-          <li>Pro: 100 projects, 30 services, 25 GB bandwidth/month, 20 domains.</li>
+          <li>7-day trial: 1 project, 3 services, 1 GB bandwidth/month, unlimited custom domains.</li>
+          <li>Hobby: 10 projects, 7 services, 7 GB bandwidth/month, unlimited custom domains.</li>
+          <li>Pro: 100 projects, 30 services, 25 GB bandwidth/month, unlimited custom domains.</li>
         </ul>
         <p>
           When the trial ends, services pause until you subscribe to Hobby, Pro, or a custom plan.

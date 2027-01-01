@@ -75,7 +75,7 @@ function planLimits(plan: Plan) {
       <li>{plan.projectLimit} projects</li>
       <li>{plan.serviceLimit} services</li>
       <li>{formatBandwidth(plan.bandwidthLimitBytes)} bandwidth / month</li>
-      <li>{plan.domainLimit} custom domains</li>
+      <li>Unlimited custom domains</li>
       <li>Auto deploy, logs, health checks, rollbacks</li>
     </>
   );
@@ -87,7 +87,7 @@ function customLimits(plan: CustomInfo) {
       <li>{plan.projectLimit} projects</li>
       <li>{plan.serviceLimit} services</li>
       <li>{formatBandwidth(plan.bandwidthLimitBytes)} bandwidth / month</li>
-      <li>{plan.domainLimit} custom domains</li>
+      <li>Unlimited custom domains</li>
       <li>Auto deploy, logs, health checks, rollbacks</li>
     </>
   );
@@ -357,7 +357,7 @@ export default function Billing() {
           </div>
           <div className="billing-stat-row">
             <span>Custom domains</span>
-            <b>{custom ? custom.domainLimit : current?.domainLimit ?? '-'}</b>
+            <b>Unlimited</b>
           </div>
           {isCustom && nextInvoice && (
             <div className="billing-stat-row">

@@ -34,6 +34,11 @@ class PlanLimitsTest {
         assertThat(PlanLimits.PRO.serviceLimit()).isEqualTo(30);
         assertThat(PlanLimits.HOBBY.bandwidthLimitBytes()).isEqualTo(7L * PlanLimits.BYTES_PER_GB);
         assertThat(PlanLimits.PRO.bandwidthLimitBytes()).isEqualTo(25L * PlanLimits.BYTES_PER_GB);
+        assertThat(PlanLimits.TRIAL.domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
+        assertThat(PlanLimits.HOBBY.domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
+        assertThat(PlanLimits.PRO.domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
+        assertThat(PlanLimits.EXPIRED.domainLimit()).isEqualTo(PlanLimits.UNLIMITED_DOMAINS);
+        assertThat(PlanLimits.HOBBY.unlimitedDomains()).isTrue();
     }
 
     @Test
