@@ -9,4 +9,7 @@ patches:
   - path: patch-web.yaml
   - path: patch-postgres.yaml
   - path: patch-configmap.yaml
-  - path: patch-delete-autoscaling.yaml
+  - path: patch-delete-hpa.yaml
+  - path: patch-delete-pdb-api.yaml
+  - path: patch-delete-pdb-worker.yaml
+  - path: patch-delete-pdb-web.yaml
